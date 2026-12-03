@@ -4,12 +4,24 @@ import 'package:go_router/go_router.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../../core/theme/app_spacing.dart';
+import '../../../l10n/l10n.dart';
 import '../../../shared/widgets/network_failure_view.dart';
 import '../../learn/domain/learning_resource.dart';
 import '../../learn/presentation/providers/learning_resources_providers.dart';
-import '../../../l10n/l10n.dart';
+import '../domain/current_affairs_day.dart';
+import 'providers/current_affairs_providers.dart';
 
-enum _FormatFilter { all, articles, pdfs }
+enum _Tab { stories, quiz }
+
+const _navy = Color(0xFF0B3A6F);
+const _ink = Color(0xFF10264A);
+const _muted = Color(0xFF5F6F82);
+
+const _languages = <(String, String, String)>[
+  ('en', 'EN', 'English'),
+  ('hi', 'हि', 'Hindi'),
+  ('pa', 'ਪੰ', 'Punjabi'),
+];
 
 class CurrentAffairsScreen extends ConsumerStatefulWidget {
   const CurrentAffairsScreen({super.key});
@@ -20,12 +32,14 @@ class CurrentAffairsScreen extends ConsumerStatefulWidget {
 }
 
 class _CurrentAffairsScreenState extends ConsumerState<CurrentAffairsScreen> {
-  _FormatFilter _filter = _FormatFilter.all;
+  _Tab _tab = _Tab.stories;
+  String? _date;
+  String _topic = 'all';
 
-  Future<void> _refresh() async {
-    ref.invalidate(learningResourcesProvider);
+  Future<void> _refresh(String language) async {
+    ref.invalidate(currentAffairsFeedProvider(language));
     try {
-      await ref.read(learningResourcesProvider.future);
+      await ref.read(currentAffairsFeedProvider(language).future);
     } catch (_) {
       // The screen renders its own recoverable error state.
     }
@@ -47,99 +61,101 @@ class _CurrentAffairsScreenState extends ConsumerState<CurrentAffairsScreen> {
     );
   }
 
+  void _pickLanguage(String code) {
+    ref.read(currentAffairsLanguageProvider.notifier).select(code);
+    setState(() {
+      _date = null;
+      _topic = 'all';
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
-    final resourcesAsync = ref.watch(relevantLearningResourcesProvider);
+    final language = ref.watch(currentAffairsLanguageCodeProvider);
+    final feedAsync = ref.watch(currentAffairsFeedProvider(language));
 
     return SafeArea(
-      child: resourcesAsync.when(
+      child: feedAsync.when(
         loading: () => const _LoadingState(),
         error: (error, stackTrace) => NetworkFailureView(
           error: error,
           fallbackTitle: context.l10n.caUnableToLoadCurrentAffairs,
-          onRetry: () => ref.invalidate(learningResourcesProvider),
+          onRetry: () => ref.invalidate(currentAffairsFeedProvider(language)),
         ),
-        data: (allResources) {
-          final currentAffairs = allResources
-              .where(
-                (resource) =>
-                    resource.category == LearningResourceCategory.currentAffairs,
-              )
-              .toList(growable: false);
-          final visible = currentAffairs.where((resource) {
-            return switch (_filter) {
-              _FormatFilter.all => true,
-              _FormatFilter.articles =>
-                resource.format == LearningResourceFormat.article,
-              _FormatFilter.pdfs =>
-                resource.format == LearningResourceFormat.pdf,
-            };
-          }).toList(growable: false);
-
-          final articleCount = currentAffairs
-              .where((resource) => resource.format == LearningResourceFormat.article)
-              .length;
-          final pdfCount = currentAffairs
-              .where((resource) => resource.format == LearningResourceFormat.pdf)
-              .length;
+        data: (feed) {
+          final available = feed.days.map((entry) => entry.key).toList();
+          final selected = _date != null && available.contains(_date)
+              ? _date
+              : (available.isEmpty ? null : available.first);
+          final day = selected == null
+              ? null
+              : feed.days.firstWhere((entry) => entry.key == selected).value;
 
           return RefreshIndicator(
-            onRefresh: _refresh,
+            onRefresh: () => _refresh(language),
             child: ListView(
               key: const Key('current-affairs-scroll'),
               physics: const AlwaysScrollableScrollPhysics(),
               padding: const EdgeInsets.fromLTRB(
-                10,
+                16,
                 AppSpacing.sm,
-                10,
+                16,
                 AppSpacing.xxl,
               ),
               children: [
-                _Hero(
-                  count: currentAffairs.length,
-                  articleCount: articleCount,
-                  pdfCount: pdfCount,
-                  latestDate: currentAffairs.isEmpty
-                      ? null
-                      : currentAffairs
-                          .map((item) => item.contentDate ?? item.publishedAt)
-                          .whereType<DateTime>()
-                          .fold<DateTime?>(
-                            null,
-                            (latest, date) =>
-                                latest == null || date.isAfter(latest)
-                                    ? date
-                                    : latest,
-                          ),
-                ),
-                const SizedBox(height: AppSpacing.xl),
-                _SectionHeading(
-                  title: context.l10n.caLatestUpdates,
-                  subtitle: currentAffairs.isEmpty
-                      ? 'Published current-affairs material will appear here.'
-                      : 'Exam-relevant updates from the published ExamTree feed.',
-                ),
-                const SizedBox(height: AppSpacing.sm),
-                _FilterBar(
-                  value: _filter,
-                  articleCount: articleCount,
-                  pdfCount: pdfCount,
-                  onChanged: (value) => setState(() => _filter = value),
-                ),
+                _Header(language: language, onLanguage: _pickLanguage),
                 const SizedBox(height: AppSpacing.md),
-                if (currentAffairs.isEmpty)
+                if (feed.days.isEmpty && feed.earlier.isEmpty)
                   const _EmptyState()
-                else if (visible.isEmpty)
-                  const _FilteredEmptyState()
-                else
-                  for (var index = 0; index < visible.length; index++) ...[
-                    _CurrentAffairsCard(
-                      resource: visible[index],
-                      onTap: () => _open(visible[index]),
+                else ...[
+                  if (feed.days.isNotEmpty) ...[
+                    _DayStrip(
+                      days: available,
+                      selected: selected!,
+                      onSelect: (value) => setState(() {
+                        _date = value;
+                        _topic = 'all';
+                      }),
                     ),
-                    if (index != visible.length - 1)
-                      const SizedBox(height: AppSpacing.sm),
+                    const SizedBox(height: AppSpacing.md),
+                    _TabSwitch(
+                      tab: _tab,
+                      quizId: day?.quiz?.id,
+                      onChanged: (value) => setState(() => _tab = value),
+                    ),
+                    const SizedBox(height: AppSpacing.md),
+                    if (_tab == _Tab.stories)
+                      _StoriesTab(
+                        date: selected,
+                        day: day!,
+                        topic: _topic,
+                        language: language,
+                        onTopic: (value) => setState(() => _topic = value),
+                        onQuiz: () => setState(() => _tab = _Tab.quiz),
+                      )
+                    else
+                      _QuizTab(date: selected, quizId: day?.quiz?.id),
                   ],
+                  if (feed.earlier.isNotEmpty) ...[
+                    const SizedBox(height: AppSpacing.xl),
+                    Text(
+                      'Earlier briefings and PDFs',
+                      style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                        color: _ink,
+                        fontWeight: FontWeight.w900,
+                      ),
+                    ),
+                    const SizedBox(height: AppSpacing.sm),
+                    for (var i = 0; i < feed.earlier.length; i++) ...[
+                      _CurrentAffairsCard(
+                        resource: feed.earlier[i],
+                        onTap: () => _open(feed.earlier[i]),
+                      ),
+                      if (i != feed.earlier.length - 1)
+                        const SizedBox(height: AppSpacing.sm),
+                    ],
+                  ],
+                ],
               ],
             ),
           );
@@ -149,194 +165,72 @@ class _CurrentAffairsScreenState extends ConsumerState<CurrentAffairsScreen> {
   }
 }
 
-class _Hero extends StatelessWidget {
-  const _Hero({
-    required this.count,
-    required this.articleCount,
-    required this.pdfCount,
-    required this.latestDate,
-  });
+class _Header extends StatelessWidget {
+  const _Header({required this.language, required this.onLanguage});
 
-  final int count;
-  final int articleCount;
-  final int pdfCount;
-  final DateTime? latestDate;
+  final String language;
+  final ValueChanged<String> onLanguage;
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Container(
-      key: const Key('current-affairs-hero'),
-      padding: const EdgeInsets.fromLTRB(16, 15, 16, 16),
-      decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          colors: [
-            Color(0xFF031B3A),
-            Color(0xFF063A70),
-            Color(0xFF0B5D96),
-          ],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
-        borderRadius: BorderRadius.circular(24),
-        boxShadow: [
-          BoxShadow(
-            color: const Color(0xFF062D5C).withValues(alpha: 0.14),
-            blurRadius: 22,
-            offset: const Offset(0, 9),
-          ),
-        ],
-      ),
-      child: Stack(
-        children: [
-          Positioned(
-            right: -34,
-            top: -40,
-            child: Container(
-              width: 128,
-              height: 128,
-              decoration: BoxDecoration(
-                color: Colors.white.withValues(alpha: 0.07),
-                shape: BoxShape.circle,
-              ),
-            ),
-          ),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'CURRENT AFFAIRS',
-                style: theme.textTheme.labelSmall?.copyWith(
-                  color: const Color(0xFFFFD36B),
-                  fontWeight: FontWeight.w900,
-                  letterSpacing: 0.9,
-                ),
-              ),
-              const SizedBox(height: 10),
-              Text(
-                context.l10n.caStayReadyForWhatChanged,
-                style: theme.textTheme.headlineSmall?.copyWith(
-                  color: Colors.white,
-                  height: 1.08,
-                  letterSpacing: -.45,
-                  fontWeight: FontWeight.w900,
-                ),
-              ),
-              const SizedBox(height: AppSpacing.sm),
-              Text(
-                context.l10n.caReadPublishedUpdatesInYour,
-                style: theme.textTheme.bodyMedium?.copyWith(
-                  color: Colors.white.withValues(alpha: 0.84),
-                  height: 1.42,
-                ),
-              ),
-              const SizedBox(height: 14),
-              Wrap(
-                spacing: AppSpacing.sm,
-                runSpacing: AppSpacing.sm,
-                children: [
-                  _HeroStat(
-                    icon: Icons.newspaper_rounded,
-                    value: '$count',
-                    label: count == 1 ? 'update' : 'updates',
-                  ),
-                  _HeroStat(
-                    icon: Icons.article_outlined,
-                    value: '$articleCount',
-                    label: articleCount == 1 ? 'article' : 'articles',
-                  ),
-                  _HeroStat(
-                    icon: Icons.picture_as_pdf_outlined,
-                    value: '$pdfCount',
-                    label: pdfCount == 1 ? 'PDF' : 'PDFs',
-                  ),
-                ],
-              ),
-              if (latestDate != null) ...[
-                const SizedBox(height: AppSpacing.md),
-                Text(
-                  'Latest: ${_dateLabel(latestDate!)}',
-                  style: theme.textTheme.labelMedium?.copyWith(
-                    color: Colors.white.withValues(alpha: 0.78),
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-              ],
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _HeroStat extends StatelessWidget {
-  const _HeroStat({
-    required this.icon,
-    required this.value,
-    required this.label,
-  });
-
-  final IconData icon;
-  final String value;
-  final String label;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Container(
-      padding: const EdgeInsets.symmetric(
-        horizontal: AppSpacing.sm,
-        vertical: AppSpacing.xs,
-      ),
-      decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.10),
-        borderRadius: BorderRadius.circular(999),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(icon, size: 16, color: const Color(0xFFFFD36B)),
-          const SizedBox(width: AppSpacing.xs),
-          Text(
-            '$value $label',
-            style: theme.textTheme.labelMedium?.copyWith(
-              color: Colors.white,
-              fontWeight: FontWeight.w800,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _SectionHeading extends StatelessWidget {
-  const _SectionHeading({required this.title, required this.subtitle});
-
-  final String title;
-  final String subtitle;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+    return Row(
+      key: const Key('current-affairs-header'),
       children: [
-        Text(
-          title,
-          style: theme.textTheme.titleLarge?.copyWith(
-            color: const Color(0xFF10264A),
-            fontWeight: FontWeight.w900,
-            letterSpacing: -.3,
+        Expanded(
+          child: Text(
+            'Current Affairs',
+            style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+              color: _ink,
+              fontWeight: FontWeight.w900,
+            ),
           ),
         ),
-        const SizedBox(height: AppSpacing.xxs),
-        Text(
-          subtitle,
-          style: theme.textTheme.bodySmall?.copyWith(
-            color: theme.colorScheme.onSurfaceVariant,
-            height: 1.4,
+        Semantics(
+          container: true,
+          label: 'Story language',
+          child: Container(
+            padding: const EdgeInsets.all(3),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: const Color(0xFFE4E9F1)),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                for (final (code, badge, name) in _languages)
+                  Semantics(
+                    button: true,
+                    selected: language == code,
+                    label: name,
+                    excludeSemantics: true,
+                    child: InkWell(
+                      key: Key('current-affairs-language-$code'),
+                      borderRadius: BorderRadius.circular(9),
+                      onTap: () => onLanguage(code),
+                      child: Container(
+                        constraints: const BoxConstraints(
+                          minWidth: 44,
+                          minHeight: 40,
+                        ),
+                        alignment: Alignment.center,
+                        decoration: BoxDecoration(
+                          color: language == code ? _navy : Colors.transparent,
+                          borderRadius: BorderRadius.circular(9),
+                        ),
+                        child: Text(
+                          badge,
+                          style: TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w800,
+                            color: language == code ? Colors.white : _ink,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
           ),
         ),
       ],
@@ -344,61 +238,951 @@ class _SectionHeading extends StatelessWidget {
   }
 }
 
-class _FilterBar extends StatelessWidget {
-  const _FilterBar({
-    required this.value,
-    required this.articleCount,
-    required this.pdfCount,
+class _DayStrip extends StatelessWidget {
+  const _DayStrip({
+    required this.days,
+    required this.selected,
+    required this.onSelect,
+  });
+
+  final List<String> days;
+  final String selected;
+  final ValueChanged<String> onSelect;
+
+  @override
+  Widget build(BuildContext context) {
+    final shown = days.take(14).toList(growable: false);
+    final scaler = MediaQuery.textScalerOf(context);
+    // Grows with the reader's text size so the day labels never clip.
+    final stripHeight = scaler.scale(11 * 1.25 + 14 * 1.25) + 28;
+    return SizedBox(
+      height: stripHeight,
+      child: ListView.separated(
+        key: const Key('current-affairs-days'),
+        scrollDirection: Axis.horizontal,
+        itemCount: shown.length,
+        separatorBuilder: (_, _) => const SizedBox(width: 8),
+        itemBuilder: (context, index) {
+          final key = shown[index];
+          final date = DateTime.tryParse(key);
+          final on = key == selected;
+          return Semantics(
+            button: true,
+            selected: on,
+            label: date == null ? key : _longDay(date),
+            excludeSemantics: true,
+            child: InkWell(
+              key: Key('current-affairs-day-$key'),
+              borderRadius: BorderRadius.circular(16),
+              onTap: () => onSelect(key),
+              child: Container(
+                width: scaler.scale(58).clamp(58, 110).toDouble(),
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: on ? _navy : Colors.white,
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(
+                    color: on ? _navy : const Color(0xFFE4E9F1),
+                    width: 1.5,
+                  ),
+                ),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 4),
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          index == 0
+                              ? 'Latest'
+                              : (date == null ? '' : _weekday(date)),
+                          maxLines: 1,
+                          style: TextStyle(
+                            fontSize: 11,
+                            height: 1.25,
+                            fontWeight: FontWeight.w700,
+                            color: on ? const Color(0xFFD5E1F0) : _muted,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          date == null ? key : '${date.day} ${_month(date)}',
+                          maxLines: 1,
+                          style: TextStyle(
+                            fontSize: 14,
+                            height: 1.25,
+                            fontWeight: FontWeight.w800,
+                            color: on ? Colors.white : _ink,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+}
+
+class _TabSwitch extends StatelessWidget {
+  const _TabSwitch({
+    required this.tab,
+    required this.quizId,
     required this.onChanged,
   });
 
-  final _FormatFilter value;
-  final int articleCount;
-  final int pdfCount;
-  final ValueChanged<_FormatFilter> onChanged;
+  final _Tab tab;
+  final String? quizId;
+  final ValueChanged<_Tab> onChanged;
 
   @override
   Widget build(BuildContext context) {
-    final options = <(_FormatFilter, String)>[
-      (_FormatFilter.all, 'All'),
-      (_FormatFilter.articles, 'Articles $articleCount'),
-      (_FormatFilter.pdfs, 'PDFs $pdfCount'),
-    ];
-    return Wrap(
-      spacing: AppSpacing.xs,
-      runSpacing: AppSpacing.xs,
-      children: [
-        for (final option in options)
-          ChoiceChip(
-            key: Key('current-affairs-filter-${option.$1.name}'),
-            label: Text(option.$2),
-            selected: value == option.$1,
-            selectedColor: const Color(0xFF0B3A6F),
-            backgroundColor: Colors.white,
-            side: BorderSide(
-              color: value == option.$1
-                  ? const Color(0xFF0B3A6F)
-                  : const Color(0xFFDCE5EF),
+    Widget item(_Tab value, String label) {
+      final on = tab == value;
+      return Expanded(
+        child: Semantics(
+          button: true,
+          selected: on,
+          excludeSemantics: true,
+          label: label,
+          child: InkWell(
+            key: Key('current-affairs-tab-${value.name}'),
+            borderRadius: BorderRadius.circular(11),
+            onTap: () => onChanged(value),
+            child: Container(
+              height: 44,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: on ? Colors.white : Colors.transparent,
+                borderRadius: BorderRadius.circular(11),
+                boxShadow: on
+                    ? [
+                        BoxShadow(
+                          color: _ink.withValues(alpha: .14),
+                          blurRadius: 4,
+                          offset: const Offset(0, 1),
+                        ),
+                      ]
+                    : null,
+              ),
+              child: Text(
+                label,
+                style: TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w700,
+                  color: on ? _navy : _muted,
+                ),
+              ),
             ),
-            labelStyle: TextStyle(
-              color: value == option.$1
-                  ? Colors.white
-                  : const Color(0xFF526274),
-              fontWeight:
-                  value == option.$1 ? FontWeight.w800 : FontWeight.w600,
-            ),
-            onSelected: (_) => onChanged(option.$1),
           ),
-      ],
+        ),
+      );
+    }
+
+    return Container(
+      padding: const EdgeInsets.all(4),
+      decoration: BoxDecoration(
+        color: const Color(0xFFE9EDF4),
+        borderRadius: BorderRadius.circular(14),
+      ),
+      child: Row(
+        children: [
+          item(_Tab.stories, 'Stories'),
+          const SizedBox(width: 4),
+          item(_Tab.quiz, 'Daily quiz'),
+        ],
+      ),
     );
   }
 }
 
-class _CurrentAffairsCard extends StatelessWidget {
-  const _CurrentAffairsCard({
-    required this.resource,
+class _StoriesTab extends ConsumerWidget {
+  const _StoriesTab({
+    required this.date,
+    required this.day,
+    required this.topic,
+    required this.language,
+    required this.onTopic,
+    required this.onQuiz,
+  });
+
+  final String date;
+  final CurrentAffairsDay day;
+  final String topic;
+  final String language;
+  final ValueChanged<String> onTopic;
+  final VoidCallback onQuiz;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final theme = Theme.of(context);
+    final article = day.article;
+    if (article == null) {
+      return const _Note(
+        title: 'No stories for this day',
+        body: 'Pick another day.',
+      );
+    }
+    final storiesAsync = ref.watch(currentAffairsStoriesProvider(article.id));
+    return storiesAsync.when(
+      loading: () => const Padding(
+        padding: EdgeInsets.symmetric(vertical: AppSpacing.xl),
+        child: Center(child: CircularProgressIndicator()),
+      ),
+      error: (error, _) => NetworkFailureView(
+        error: error,
+        fallbackTitle: context.l10n.caUnableToLoadCurrentAffairs,
+        onRetry: () =>
+            ref.invalidate(learningResourceDetailProvider(article.id)),
+      ),
+      data: (stories) {
+        final counts = <String, ({String label, int count})>{};
+        for (final story in stories) {
+          for (final key in story.topics) {
+            final existing = counts[key];
+            counts[key] = (
+              label: story.labelFor(key),
+              count: (existing?.count ?? 0) + 1,
+            );
+          }
+        }
+        final shown = topic == 'all'
+            ? stories
+            : stories.where((s) => s.topics.contains(topic)).toList();
+        final dayDate = DateTime.tryParse(date);
+
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              dayDate == null ? date : _longDay(dayDate),
+              style: theme.textTheme.titleMedium?.copyWith(
+                color: _ink,
+                fontWeight: FontWeight.w900,
+              ),
+            ),
+            const SizedBox(height: 2),
+            Text(
+              '${shown.length} ${shown.length == 1 ? 'story' : 'stories'}',
+              style: theme.textTheme.bodySmall?.copyWith(color: _muted),
+            ),
+            if (counts.length > 1) ...[
+              const SizedBox(height: AppSpacing.sm),
+              SizedBox(
+                height: 44,
+                child: ListView(
+                  key: const Key('current-affairs-topics'),
+                  scrollDirection: Axis.horizontal,
+                  children: [
+                    _TopicChip(
+                      keyName: 'all',
+                      label: 'All (${stories.length})',
+                      on: topic == 'all',
+                      onTap: () => onTopic('all'),
+                    ),
+                    for (final entry in counts.entries)
+                      _TopicChip(
+                        keyName: entry.key,
+                        label: '${entry.value.label} (${entry.value.count})',
+                        on: topic == entry.key,
+                        onTap: () => onTopic(entry.key),
+                      ),
+                  ],
+                ),
+              ),
+            ],
+            const SizedBox(height: AppSpacing.md),
+            if (shown.isEmpty)
+              const _Note(
+                title: 'No stories for this topic',
+                body: 'Choose another topic or day.',
+              )
+            else
+              for (final story in shown) ...[
+                _StoryCard(story: story),
+                const SizedBox(height: AppSpacing.md),
+              ],
+            if (day.quiz != null) _QuizCta(onTap: onQuiz, quizId: day.quiz!.id),
+          ],
+        );
+      },
+    );
+  }
+}
+
+class _TopicChip extends StatelessWidget {
+  const _TopicChip({
+    required this.keyName,
+    required this.label,
+    required this.on,
     required this.onTap,
   });
+
+  final String keyName;
+  final String label;
+  final bool on;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(right: 8),
+      child: Semantics(
+        button: true,
+        selected: on,
+        excludeSemantics: true,
+        label: label,
+        child: InkWell(
+          key: Key('current-affairs-topic-$keyName'),
+          borderRadius: BorderRadius.circular(999),
+          onTap: onTap,
+          child: Container(
+            constraints: const BoxConstraints(minHeight: 40),
+            padding: const EdgeInsets.symmetric(horizontal: 14),
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: on ? _navy : Colors.white,
+              borderRadius: BorderRadius.circular(999),
+              border: Border.all(color: on ? _navy : const Color(0xFFD7DFEA)),
+            ),
+            child: Text(
+              label,
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w700,
+                color: on ? Colors.white : _ink,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _TopicLook {
+  const _TopicLook(this.icon, this.band, this.ink);
+  final IconData icon;
+  final Color band;
+  final Color ink;
+}
+
+const _topicLooks = <String, _TopicLook>{
+  'national': _TopicLook(
+    Icons.flag_outlined,
+    Color(0xFFE1EFFF),
+    Color(0xFF0B3A6F),
+  ),
+  'economy_banking': _TopicLook(
+    Icons.bar_chart_rounded,
+    Color(0xFFDDF3E9),
+    Color(0xFF0B5D4B),
+  ),
+  'international': _TopicLook(
+    Icons.public_rounded,
+    Color(0xFFE6E8FF),
+    Color(0xFF3A3FA0),
+  ),
+  'sports': _TopicLook(
+    Icons.emoji_events_outlined,
+    Color(0xFFFFEFC7),
+    Color(0xFF7A4B00),
+  ),
+  'science_tech': _TopicLook(
+    Icons.science_outlined,
+    Color(0xFFE0F4F8),
+    Color(0xFF0B5A6B),
+  ),
+  'environment': _TopicLook(
+    Icons.eco_outlined,
+    Color(0xFFE4F4DC),
+    Color(0xFF2F6B1E),
+  ),
+  'punjab': _TopicLook(
+    Icons.location_on_outlined,
+    Color(0xFFFFE9D6),
+    Color(0xFF8A3F00),
+  ),
+  'defence_security': _TopicLook(
+    Icons.shield_outlined,
+    Color(0xFFE9EDF4),
+    Color(0xFF33445C),
+  ),
+  'appointments': _TopicLook(
+    Icons.badge_outlined,
+    Color(0xFFEEF0FF),
+    Color(0xFF3A3FA0),
+  ),
+  'awards': _TopicLook(
+    Icons.military_tech_outlined,
+    Color(0xFFFBE3EE),
+    Color(0xFF9B2B63),
+  ),
+  'obituaries': _TopicLook(
+    Icons.local_florist_outlined,
+    Color(0xFFE9EDF4),
+    Color(0xFF44546A),
+  ),
+  'schemes_policy': _TopicLook(
+    Icons.account_balance_outlined,
+    Color(0xFFE1EFFF),
+    Color(0xFF0B3A6F),
+  ),
+  'reports_indices': _TopicLook(
+    Icons.insights_outlined,
+    Color(0xFFDDF3E9),
+    Color(0xFF0B5D4B),
+  ),
+  'agreements': _TopicLook(
+    Icons.handshake_outlined,
+    Color(0xFFE6E8FF),
+    Color(0xFF3A3FA0),
+  ),
+  'summits': _TopicLook(
+    Icons.groups_outlined,
+    Color(0xFFE6E8FF),
+    Color(0xFF3A3FA0),
+  ),
+  'important_days': _TopicLook(
+    Icons.event_outlined,
+    Color(0xFFFFEFC7),
+    Color(0xFF7A4B00),
+  ),
+};
+
+const _plainLook = _TopicLook(
+  Icons.article_outlined,
+  Color(0xFFE9EDF4),
+  Color(0xFF33445C),
+);
+
+class _StoryCard extends StatelessWidget {
+  const _StoryCard({required this.story});
+
+  final DayStory story;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final first = story.topics.isEmpty ? null : story.topics.first;
+    final look = (first == null ? null : _topicLooks[first]) ?? _plainLook;
+    final label = first == null ? 'NEWS' : story.labelFor(first).toUpperCase();
+
+    return Container(
+      key: const Key('current-affairs-story'),
+      clipBehavior: Clip.antiAlias,
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(22),
+        boxShadow: [
+          BoxShadow(
+            color: _ink.withValues(alpha: .07),
+            blurRadius: 14,
+            offset: const Offset(0, 4),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Container(
+            width: double.infinity,
+            color: look.band,
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+            child: Row(
+              children: [
+                ExcludeSemantics(
+                  child: Icon(look.icon, size: 22, color: look.ink),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    label,
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: .8,
+                      color: look.ink,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  story.title,
+                  style: theme.textTheme.titleLarge?.copyWith(
+                    color: _ink,
+                    fontWeight: FontWeight.w800,
+                    height: 1.3,
+                  ),
+                ),
+                if (story.summary.isNotEmpty) ...[
+                  const SizedBox(height: 12),
+                  Text(
+                    story.summary,
+                    style: theme.textTheme.bodyLarge?.copyWith(
+                      color: const Color(0xFF33445C),
+                      height: 1.55,
+                    ),
+                  ),
+                ],
+                if (story.points.isNotEmpty) ...[
+                  const SizedBox(height: 12),
+                  for (final point in story.points)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 8),
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Padding(
+                            padding: const EdgeInsets.only(top: 8, right: 10),
+                            child: Container(
+                              width: 7,
+                              height: 7,
+                              decoration: BoxDecoration(
+                                color: look.ink,
+                                shape: BoxShape.circle,
+                              ),
+                            ),
+                          ),
+                          Expanded(
+                            child: Text(
+                              point,
+                              style: theme.textTheme.bodyMedium?.copyWith(
+                                color: _ink,
+                                height: 1.5,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                ],
+                for (final note in story.more) ...[
+                  const SizedBox(height: 4),
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFF1F4F9),
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          note.label.toUpperCase(),
+                          style: const TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w800,
+                            letterSpacing: .6,
+                            color: _muted,
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          note.text,
+                          style: theme.textTheme.bodyMedium?.copyWith(
+                            color: _ink,
+                            height: 1.5,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _QuizCta extends ConsumerWidget {
+  const _QuizCta({required this.onTap, required this.quizId});
+
+  final VoidCallback onTap;
+  final String quizId;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final count = ref.watch(currentAffairsQuizProvider(quizId)).value?.length;
+    if (count == null || count == 0) return const SizedBox.shrink();
+    return Semantics(
+      button: true,
+      label: 'Daily quiz, $count ${count == 1 ? 'question' : 'questions'}',
+      excludeSemantics: true,
+      child: InkWell(
+        key: const Key('current-affairs-quiz-cta'),
+        borderRadius: BorderRadius.circular(22),
+        onTap: onTap,
+        child: Container(
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            gradient: const LinearGradient(
+              colors: [Color(0xFF031B3A), Color(0xFF063A70), Color(0xFF0B5D96)],
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+            ),
+            borderRadius: BorderRadius.circular(22),
+          ),
+          child: Row(
+            children: [
+              Container(
+                width: 44,
+                height: 44,
+                decoration: BoxDecoration(
+                  color: const Color(0xFFFFD36B).withValues(alpha: .16),
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                child: const Icon(
+                  Icons.help_outline_rounded,
+                  color: Color(0xFFFFD36B),
+                ),
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      'Daily quiz',
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontSize: 16,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      '$count ${count == 1 ? 'question' : 'questions'} on these stories',
+                      style: const TextStyle(
+                        color: Color(0xFFD5E1F0),
+                        fontSize: 13,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const Icon(Icons.chevron_right_rounded, color: Color(0xFFFFD36B)),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _QuizTab extends ConsumerWidget {
+  const _QuizTab({required this.date, required this.quizId});
+
+  final String date;
+  final String? quizId;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    if (quizId == null) {
+      return const _Note(
+        title: 'No quiz for this day',
+        body:
+            'The quiz appears here when questions are published with the day\'s stories.',
+      );
+    }
+    final quizAsync = ref.watch(currentAffairsQuizProvider(quizId!));
+    return quizAsync.when(
+      loading: () => const Padding(
+        padding: EdgeInsets.symmetric(vertical: AppSpacing.xl),
+        child: Center(child: CircularProgressIndicator()),
+      ),
+      error: (error, _) => NetworkFailureView(
+        error: error,
+        fallbackTitle: context.l10n.caUnableToLoadCurrentAffairs,
+        onRetry: () => ref.invalidate(learningResourceDetailProvider(quizId!)),
+      ),
+      data: (questions) {
+        if (questions.isEmpty) {
+          return const _Note(
+            title: 'No quiz for this day',
+            body:
+                'The quiz appears here when questions are published with the day\'s stories.',
+          );
+        }
+        return Column(
+          key: Key('current-affairs-quiz-$date'),
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            for (final question in questions) ...[
+              _QuizCard(question: question),
+              const SizedBox(height: AppSpacing.md),
+            ],
+          ],
+        );
+      },
+    );
+  }
+}
+
+class _QuizCard extends StatefulWidget {
+  const _QuizCard({required this.question});
+
+  final QuizQuestion question;
+
+  @override
+  State<_QuizCard> createState() => _QuizCardState();
+}
+
+class _QuizCardState extends State<_QuizCard> {
+  int? _picked;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final q = widget.question;
+    final answered = _picked != null;
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: const Color(0xFFE4E9F1)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'Question ${q.number}',
+            style: const TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w800,
+              letterSpacing: .6,
+              color: _muted,
+            ),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            q.question,
+            style: theme.textTheme.titleMedium?.copyWith(
+              color: _ink,
+              fontWeight: FontWeight.w800,
+              height: 1.4,
+            ),
+          ),
+          const SizedBox(height: 12),
+          for (var i = 0; i < q.options.length; i++)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: _OptionTile(
+                key: Key('quiz-${q.number}-option-$i'),
+                letter: String.fromCharCode(65 + i),
+                text: q.options[i],
+                state: !answered
+                    ? _OptionState.idle
+                    : i == q.answer
+                    ? _OptionState.correct
+                    : i == _picked
+                    ? _OptionState.wrong
+                    : _OptionState.idle,
+                onTap: answered ? null : () => setState(() => _picked = i),
+              ),
+            ),
+          if (answered && q.explanation.isNotEmpty)
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: const Color(0xFFEEF2F8),
+                borderRadius: BorderRadius.circular(14),
+              ),
+              child: Text(
+                q.explanation,
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  color: _ink,
+                  height: 1.5,
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+enum _OptionState { idle, correct, wrong }
+
+class _OptionTile extends StatelessWidget {
+  const _OptionTile({
+    super.key,
+    required this.letter,
+    required this.text,
+    required this.state,
+    required this.onTap,
+  });
+
+  final String letter;
+  final String text;
+  final _OptionState state;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final (bg, border, mark) = switch (state) {
+      _OptionState.correct => (
+        const Color(0xFFEAF8F2),
+        const Color(0xFF0B5D4B),
+        'Correct',
+      ),
+      _OptionState.wrong => (
+        const Color(0xFFFDECEC),
+        const Color(0xFF9B1C1C),
+        'Your answer',
+      ),
+      _OptionState.idle => (Colors.white, const Color(0xFFE4E9F1), null),
+    };
+    return Semantics(
+      button: onTap != null,
+      label: '$letter. $text${mark == null ? '' : '. $mark'}',
+      excludeSemantics: true,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(14),
+        onTap: onTap,
+        child: Container(
+          constraints: const BoxConstraints(minHeight: 48),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          decoration: BoxDecoration(
+            color: bg,
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: border, width: 1.5),
+          ),
+          child: Row(
+            children: [
+              Container(
+                width: 26,
+                height: 26,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  border: Border.all(color: border, width: 1.5),
+                ),
+                child: Text(
+                  letter,
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w800,
+                    color: state == _OptionState.idle ? _muted : border,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  text,
+                  style: const TextStyle(color: _ink, height: 1.4),
+                ),
+              ),
+              if (mark != null)
+                Padding(
+                  padding: const EdgeInsets.only(left: 8),
+                  child: Text(
+                    mark,
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w800,
+                      color: border,
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _Note extends StatelessWidget {
+  const _Note({required this.title, required this.body});
+
+  final String title;
+  final String body;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(AppSpacing.xl),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: const Color(0xFFE8EDF3)),
+      ),
+      child: Column(
+        children: [
+          Text(
+            title,
+            textAlign: TextAlign.center,
+            style: theme.textTheme.titleMedium?.copyWith(
+              color: _ink,
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            body,
+            textAlign: TextAlign.center,
+            style: theme.textTheme.bodyMedium?.copyWith(color: _muted),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+const _weekdays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+const _weekdaysLong = [
+  'Monday',
+  'Tuesday',
+  'Wednesday',
+  'Thursday',
+  'Friday',
+  'Saturday',
+  'Sunday',
+];
+const _months = [
+  'Jan',
+  'Feb',
+  'Mar',
+  'Apr',
+  'May',
+  'Jun',
+  'Jul',
+  'Aug',
+  'Sep',
+  'Oct',
+  'Nov',
+  'Dec',
+];
+
+String _weekday(DateTime d) => _weekdays[d.weekday - 1];
+String _month(DateTime d) => _months[d.month - 1];
+String _longDay(DateTime d) =>
+    '${_weekdaysLong[d.weekday - 1]}, ${d.day} ${_month(d)} ${d.year}';
+
+class _CurrentAffairsCard extends StatelessWidget {
+  const _CurrentAffairsCard({required this.resource, required this.onTap});
 
   final LearningResourceSummary resource;
   final VoidCallback onTap;
@@ -479,8 +1263,9 @@ class _CurrentAffairsCard extends StatelessWidget {
                 const SizedBox(height: AppSpacing.xs),
                 Text(
                   resource.summary,
-                  maxLines:
-                      MediaQuery.textScalerOf(context).scale(1) > 1.5 ? 5 : 3,
+                  maxLines: MediaQuery.textScalerOf(context).scale(1) > 1.5
+                      ? 5
+                      : 3,
                   overflow: TextOverflow.ellipsis,
                   style: theme.textTheme.bodyMedium?.copyWith(
                     color: theme.colorScheme.onSurfaceVariant,
@@ -534,9 +1319,9 @@ class _Badge extends StatelessWidget {
       child: Text(
         label,
         style: Theme.of(context).textTheme.labelSmall?.copyWith(
-              color: const Color(0xFF526274),
-              fontWeight: FontWeight.w800,
-            ),
+          color: const Color(0xFF526274),
+          fontWeight: FontWeight.w800,
+        ),
       ),
     );
   }
@@ -581,30 +1366,6 @@ class _EmptyState extends StatelessWidget {
             ),
           ),
         ],
-      ),
-    );
-  }
-}
-
-class _FilteredEmptyState extends StatelessWidget {
-  const _FilteredEmptyState();
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      key: const Key('current-affairs-filter-empty'),
-      padding: const EdgeInsets.all(AppSpacing.lg),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: const Color(0xFFE8EDF3)),
-      ),
-      child: Text(
-        context.l10n.caNoPublishedItemsMatchThis,
-        textAlign: TextAlign.center,
-        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-              color: const Color(0xFF526274),
-            ),
       ),
     );
   }

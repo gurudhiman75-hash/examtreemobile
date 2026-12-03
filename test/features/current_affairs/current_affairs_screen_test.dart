@@ -1,27 +1,30 @@
 import 'package:examtree/core/theme/app_theme.dart';
+import 'package:examtree/features/current_affairs/domain/current_affairs_day.dart';
 import 'package:examtree/features/current_affairs/presentation/current_affairs_screen.dart';
+import 'package:examtree/features/current_affairs/presentation/providers/current_affairs_providers.dart';
 import 'package:examtree/features/learn/domain/learning_resource.dart';
-import 'package:examtree/features/learn/presentation/providers/learning_resources_providers.dart';
+import 'package:examtree/features/preferences/domain/question_language.dart';
+import 'package:examtree/features/preferences/presentation/providers/question_language_providers.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
-  final now = DateTime.utc(2026, 9, 30, 8, 30);
+  final now = DateTime.utc(2026, 12, 3, 8, 30);
 
   LearningResourceSummary resource({
     required String id,
+    required String code,
     required String title,
-    required LearningResourceCategory category,
     LearningResourceFormat format = LearningResourceFormat.article,
   }) {
     return LearningResourceSummary(
       id: id,
-      publicCode: id.toUpperCase(),
-      category: category,
+      publicCode: code,
+      category: LearningResourceCategory.currentAffairs,
       format: format,
       title: title,
-      summary: 'Published exam-relevant update for revision.',
+      summary: '',
       languageCode: 'en',
       contentDate: now,
       contentUrl: null,
@@ -33,9 +36,77 @@ void main() {
     );
   }
 
+  const stories = [
+    DayStory(
+      title: 'Scheme announced for farmers',
+      summary: 'The government announced a new scheme.',
+      points: ['First fact', 'Second fact'],
+      more: [DayStoryNote('Background', 'Earlier schemes were smaller.')],
+      topics: ['national'],
+      topicLabels: {'national': 'National'},
+    ),
+    DayStory(
+      title: 'Final concludes',
+      summary: 'A tournament final took place.',
+      points: ['Only fact'],
+      more: [],
+      topics: ['sports'],
+      topicLabels: {'sports': 'Sports'},
+    ),
+  ];
+
+  const questions = [
+    QuizQuestion(
+      number: 1,
+      question: 'Which body runs the scheme?',
+      options: ['First', 'Second', 'Third', 'Fourth'],
+      answer: 1,
+      explanation: 'The second body owns it.',
+      from: 'Scheme announced for farmers',
+    ),
+  ];
+
+  CurrentAffairsFeed feedWithDay() => CurrentAffairsFeed(
+    days: [
+      MapEntry(
+        '2026-12-03',
+        CurrentAffairsDay(
+          article: resource(
+            id: 'day-3',
+            code: 'CA-QUICK-20261203',
+            title: 'Day brief',
+          ),
+          quiz: resource(
+            id: 'quiz-3',
+            code: 'CA-QUICK-20261203-QUIZ',
+            title: 'Quiz',
+          ),
+        ),
+      ),
+      MapEntry(
+        '2026-12-02',
+        CurrentAffairsDay(
+          article: resource(
+            id: 'day-2',
+            code: 'CA-QUICK-20261202',
+            title: 'Earlier day',
+          ),
+        ),
+      ),
+    ],
+    earlier: [
+      resource(
+        id: 'pdf-1',
+        code: 'CA-MONTHLY-2026-11',
+        title: 'November current affairs PDF',
+        format: LearningResourceFormat.pdf,
+      ),
+    ],
+  );
+
   Future<void> pumpScreen(
     WidgetTester tester, {
-    required List<LearningResourceSummary> resources,
+    required CurrentAffairsFeed feed,
     double textScale = 1,
   }) async {
     tester.view
@@ -47,9 +118,24 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
-          relevantLearningResourcesProvider.overrideWith(
-            (ref) => AsyncValue.data(resources),
+          questionLanguageProvider.overrideWith(
+            (ref) => QuestionLanguage.english,
           ),
+          currentAffairsFeedProvider('en').overrideWith((ref) => feed),
+          currentAffairsStoriesProvider('day-3').overrideWith((ref) => stories),
+          currentAffairsStoriesProvider('day-2').overrideWith(
+            (ref) => const [
+              DayStory(
+                title: 'Yesterday story',
+                summary: 'Yesterday summary.',
+                points: [],
+                more: [],
+                topics: [],
+                topicLabels: {},
+              ),
+            ],
+          ),
+          currentAffairsQuizProvider('quiz-3').overrideWith((ref) => questions),
         ],
         child: MaterialApp(
           theme: AppTheme.lightTheme,
@@ -68,49 +154,106 @@ void main() {
     await tester.pump(const Duration(milliseconds: 50));
   }
 
-  testWidgets('shows only current affairs and filters published formats', (
+  testWidgets('shows full stories with summary and key points visible', (
     tester,
   ) async {
-    await pumpScreen(
-      tester,
-      resources: [
-        resource(
-          id: 'ca-article',
-          title: 'Daily current affairs article',
-          category: LearningResourceCategory.currentAffairs,
-        ),
-        resource(
-          id: 'ca-pdf',
-          title: 'Monthly current affairs PDF',
-          category: LearningResourceCategory.currentAffairs,
-          format: LearningResourceFormat.pdf,
-        ),
-        resource(
-          id: 'note',
-          title: 'Polity revision note',
-          category: LearningResourceCategory.notes,
-        ),
-      ],
-    );
+    await pumpScreen(tester, feed: feedWithDay());
 
-    expect(find.byKey(const Key('current-affairs-hero')), findsOneWidget);
-    expect(find.text('Daily current affairs article'), findsOneWidget);
-    expect(find.text('Monthly current affairs PDF'), findsOneWidget);
-    expect(find.text('Polity revision note'), findsNothing);
-    expect(find.text('2 updates'), findsOneWidget);
-    expect(find.text('1 article'), findsOneWidget);
-    expect(find.text('1 PDF'), findsOneWidget);
-
-    await tester.tap(find.byKey(const Key('current-affairs-filter-pdfs')));
-    await tester.pump();
-
-    expect(find.text('Daily current affairs article'), findsNothing);
-    expect(find.text('Monthly current affairs PDF'), findsOneWidget);
+    expect(find.text('Current Affairs'), findsOneWidget);
+    expect(find.text('Thursday, 3 Dec 2026'), findsOneWidget);
+    expect(find.text('Scheme announced for farmers'), findsOneWidget);
+    expect(find.text('The government announced a new scheme.'), findsOneWidget);
+    // Key points are readable without tapping the card.
+    expect(find.text('First fact'), findsOneWidget);
+    expect(find.text('Second fact'), findsOneWidget);
+    expect(find.text('Earlier schemes were smaller.'), findsOneWidget);
+    expect(find.text('2 stories'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('filters stories by topic', (tester) async {
+    await pumpScreen(tester, feed: feedWithDay());
+
+    expect(find.text('National (1)'), findsOneWidget);
+    await tester.drag(
+      find.byKey(const Key('current-affairs-topics')),
+      const Offset(-300, 0),
+    );
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('current-affairs-topic-sports')));
+    await tester.pump();
+
+    expect(find.text('Final concludes'), findsOneWidget);
+    expect(find.text('Scheme announced for farmers'), findsNothing);
+    expect(find.text('1 story'), findsOneWidget);
+
+    await tester.drag(
+      find.byKey(const Key('current-affairs-topics')),
+      const Offset(300, 0),
+    );
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('current-affairs-topic-all')));
+    await tester.pump();
+    expect(find.text('Scheme announced for farmers'), findsOneWidget);
+  });
+
+  testWidgets('switches day and lists earlier briefings and PDFs', (
+    tester,
+  ) async {
+    await pumpScreen(tester, feed: feedWithDay());
+
+    expect(find.text('November current affairs PDF'), findsNothing);
+    final page = find
+        .descendant(
+          of: find.byKey(const Key('current-affairs-scroll')),
+          matching: find.byType(Scrollable),
+        )
+        .first;
+    await tester.scrollUntilVisible(
+      find.text('November current affairs PDF'),
+      400,
+      scrollable: page,
+    );
+    expect(find.text('Earlier briefings and PDFs'), findsOneWidget);
+
+    await tester.scrollUntilVisible(
+      find.byKey(const Key('current-affairs-day-2026-12-02')),
+      -400,
+      scrollable: page,
+    );
+    await tester.tap(find.byKey(const Key('current-affairs-day-2026-12-02')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
+
+    expect(find.text('Yesterday story'), findsOneWidget);
+    expect(find.text('Scheme announced for farmers'), findsNothing);
+  });
+
+  testWidgets('quiz reveals the answer and explanation after a pick', (
+    tester,
+  ) async {
+    await pumpScreen(tester, feed: feedWithDay());
+
+    await tester.tap(find.byKey(const Key('current-affairs-tab-quiz')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
+
+    expect(find.text('Which body runs the scheme?'), findsOneWidget);
+    expect(find.text('The second body owns it.'), findsNothing);
+
+    await tester.tap(find.byKey(const Key('quiz-1-option-0')));
+    await tester.pump();
+
+    expect(find.text('The second body owns it.'), findsOneWidget);
+    expect(find.text('Correct'), findsOneWidget);
+    expect(find.text('Your answer'), findsOneWidget);
+  });
+
   testWidgets('truthfully renders an empty published feed', (tester) async {
-    await pumpScreen(tester, resources: const []);
+    await pumpScreen(
+      tester,
+      feed: const CurrentAffairsFeed(days: [], earlier: []),
+    );
 
     expect(find.byKey(const Key('current-affairs-empty')), findsOneWidget);
     expect(find.text('No current affairs are published yet.'), findsOneWidget);
@@ -118,25 +261,14 @@ void main() {
   });
 
   testWidgets('remains usable at 200 percent text scaling', (tester) async {
-    await pumpScreen(
-      tester,
-      textScale: 2,
-      resources: [
-        resource(
-          id: 'ca-long',
-          title:
-              'Daily national and international current affairs revision digest',
-          category: LearningResourceCategory.currentAffairs,
-        ),
-      ],
-    );
+    await pumpScreen(tester, textScale: 2, feed: feedWithDay());
 
-    expect(find.byKey(const Key('current-affairs-hero')), findsOneWidget);
+    expect(find.byKey(const Key('current-affairs-header')), findsOneWidget);
     expect(tester.takeException(), isNull);
 
     await tester.drag(
       find.byKey(const Key('current-affairs-scroll')),
-      const Offset(0, -220),
+      const Offset(0, -400),
     );
     await tester.pumpAndSettle();
 
