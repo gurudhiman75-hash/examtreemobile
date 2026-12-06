@@ -727,6 +727,8 @@ class _StoryCard extends StatelessWidget {
                     height: 1.3,
                   ),
                 ),
+                if (story.image case final photo?)
+                  _StoryPhoto(photo: photo),
                 if (story.summary.isNotEmpty) ...[
                   const SizedBox(height: 12),
                   Text(
@@ -769,6 +771,10 @@ class _StoryCard extends StatelessWidget {
                       ),
                     ),
                 ],
+                if (story.quickFacts case final facts?) ...[
+                  const SizedBox(height: 4),
+                  _StoryQuickFacts(facts: facts),
+                ],
                 for (final note in story.more) ...[
                   const SizedBox(height: 4),
                   Container(
@@ -805,6 +811,92 @@ class _StoryCard extends StatelessWidget {
               ],
             ),
           ),
+        ],
+      ),
+    );
+  }
+}
+
+class _StoryPhoto extends StatelessWidget {
+  const _StoryPhoto({required this.photo});
+
+  final DayStoryImage photo;
+
+  @override
+  Widget build(BuildContext context) {
+    final style = Theme.of(context).textTheme.bodySmall;
+    return Image.network(
+      photo.url,
+      fit: BoxFit.cover,
+      excludeFromSemantics: photo.caption.isNotEmpty,
+      frameBuilder: (context, child, frame, loadedSynchronously) {
+        if (frame == null && !loadedSynchronously) {
+          return const SizedBox.shrink();
+        }
+        return Padding(
+          padding: const EdgeInsets.only(top: 12),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              ClipRRect(
+                borderRadius: BorderRadius.circular(12),
+                child: AspectRatio(aspectRatio: 16 / 9, child: child),
+              ),
+              if (photo.caption.isNotEmpty || photo.credit.isNotEmpty) ...[
+                const SizedBox(height: 6),
+                if (photo.caption.isNotEmpty)
+                  Text(photo.caption, style: style),
+                if (photo.credit.isNotEmpty)
+                  Text(photo.credit, style: style?.copyWith(color: _muted)),
+              ],
+            ],
+          ),
+        );
+      },
+      errorBuilder: (_, _, _) => const SizedBox.shrink(),
+    );
+  }
+}
+
+class _StoryQuickFacts extends StatelessWidget {
+  const _StoryQuickFacts({required this.facts});
+
+  final DayStoryFacts facts;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Container(
+      width: double.infinity,
+      margin: const EdgeInsets.only(bottom: 4),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: const Color(0xFFF1F4F9),
+        borderRadius: BorderRadius.circular(14),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            facts.name,
+            style: theme.textTheme.titleSmall?.copyWith(
+              color: _ink,
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+          for (final row in facts.rows) ...[
+            const SizedBox(height: 4),
+            Text.rich(
+              TextSpan(children: [
+                TextSpan(
+                  text: '${row.label}: ',
+                  style: const TextStyle(fontWeight: FontWeight.w700),
+                ),
+                TextSpan(text: row.text),
+              ]),
+              style: theme.textTheme.bodyMedium,
+            ),
+          ],
         ],
       ),
     );
