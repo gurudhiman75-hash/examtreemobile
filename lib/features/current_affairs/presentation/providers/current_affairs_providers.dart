@@ -27,6 +27,29 @@ final currentAffairsLanguageCodeProvider = Provider<String>((ref) {
   return question == null ? 'en' : learningResourceLanguageCode(question);
 });
 
+enum CurrentAffairsTextSize {
+  standard(1),
+  large(1.2),
+  extraLarge(1.4);
+
+  const CurrentAffairsTextSize(this.factor);
+
+  final double factor;
+}
+
+/// A reading preference shared across days, languages and visits in this session.
+class CurrentAffairsReadingSize extends Notifier<CurrentAffairsTextSize> {
+  @override
+  CurrentAffairsTextSize build() => CurrentAffairsTextSize.standard;
+
+  void select(CurrentAffairsTextSize size) => state = size;
+}
+
+final currentAffairsReadingSizeProvider =
+    NotifierProvider<CurrentAffairsReadingSize, CurrentAffairsTextSize>(
+      CurrentAffairsReadingSize.new,
+    );
+
 class CurrentAffairsDay {
   const CurrentAffairsDay({this.article, this.quiz});
 

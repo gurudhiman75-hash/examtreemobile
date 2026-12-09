@@ -171,6 +171,46 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('reading size scales stories and quizzes, not navigation', (
+    tester,
+  ) async {
+    await pumpScreen(tester, feed: feedWithDay());
+    const summary = 'The government announced a new scheme.';
+    const quizQuestion = 'Which body runs the scheme?';
+
+    double sizeOf(String label) =>
+        tester.widget<Text>(find.text(label)).style!.fontSize!;
+
+    Future<void> chooseSize(String option) async {
+      await tester.tap(find.byKey(const Key('current-affairs-text-size')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(Key('current-affairs-size-$option')));
+      await tester.pumpAndSettle();
+    }
+
+    final originalSummary = sizeOf(summary);
+    final originalTab = sizeOf('Stories');
+
+    await chooseSize('large');
+    expect(sizeOf(summary), closeTo(originalSummary * 1.2, .001));
+    expect(sizeOf('Stories'), originalTab);
+
+    await tester.tap(find.byKey(const Key('current-affairs-tab-quiz')));
+    await tester.pumpAndSettle();
+    final largeQuestion = sizeOf(quizQuestion);
+
+    await chooseSize('extraLarge');
+    expect(sizeOf(quizQuestion), closeTo(largeQuestion * 1.4 / 1.2, .001));
+
+    await tester.tap(find.byKey(const Key('current-affairs-tab-stories')));
+    await tester.pumpAndSettle();
+    expect(sizeOf(summary), closeTo(originalSummary * 1.4, .001));
+
+    await chooseSize('standard');
+    expect(sizeOf(summary), originalSummary);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('filters stories by topic', (tester) async {
     await pumpScreen(tester, feed: feedWithDay());
 
@@ -264,6 +304,12 @@ void main() {
     await pumpScreen(tester, textScale: 2, feed: feedWithDay());
 
     expect(find.byKey(const Key('current-affairs-header')), findsOneWidget);
+    expect(tester.takeException(), isNull);
+
+    await tester.tap(find.byKey(const Key('current-affairs-text-size')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('current-affairs-size-extraLarge')));
+    await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
 
     await tester.drag(
