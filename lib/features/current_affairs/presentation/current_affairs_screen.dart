@@ -118,10 +118,18 @@ class _CurrentAffairsScreenState extends ConsumerState<CurrentAffairsScreen> {
                       }),
                     ),
                     const SizedBox(height: AppSpacing.md),
-                    _TabSwitch(
-                      tab: _tab,
-                      quizId: day?.quiz?.id,
-                      onChanged: (value) => setState(() => _tab = value),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: _TabSwitch(
+                            tab: _tab,
+                            quizId: day?.quiz?.id,
+                            onChanged: (value) => setState(() => _tab = value),
+                          ),
+                        ),
+                        const SizedBox(width: AppSpacing.sm),
+                        const _ReadingSizeButton(),
+                      ],
                     ),
                     const SizedBox(height: AppSpacing.md),
                     if (_tab == _Tab.stories)
@@ -401,6 +409,64 @@ class _TabSwitch extends StatelessWidget {
   }
 }
 
+class _ReadingSizeButton extends ConsumerWidget {
+  const _ReadingSizeButton();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final size = ref.watch(currentAffairsReadingSizeProvider);
+    final (tooltip, standard, large, extraLarge) =
+        switch (Localizations.localeOf(context).languageCode) {
+          'hi' => ('अक्षर का आकार', 'सामान्य', 'बड़ा', 'बहुत बड़ा'),
+          'pa' => ('ਅੱਖਰਾਂ ਦਾ ਆਕਾਰ', 'ਆਮ', 'ਵੱਡਾ', 'ਬਹੁਤ ਵੱਡਾ'),
+          _ => ('Text size', 'Standard', 'Large', 'Extra large'),
+        };
+    final labels = [standard, large, extraLarge];
+
+    return PopupMenuButton<CurrentAffairsTextSize>(
+      key: const Key('current-affairs-text-size'),
+      tooltip: tooltip,
+      initialValue: size,
+      onSelected: ref.read(currentAffairsReadingSizeProvider.notifier).select,
+      style: IconButton.styleFrom(
+        minimumSize: const Size.square(48),
+        foregroundColor: _navy,
+        backgroundColor: const Color(0xFFE9EDF4),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+      ),
+      icon: const Icon(Icons.text_fields),
+      itemBuilder: (context) => [
+        for (final option in CurrentAffairsTextSize.values)
+          CheckedPopupMenuItem(
+            key: Key('current-affairs-size-${option.name}'),
+            value: option,
+            checked: option == size,
+            child: Text(labels[option.index]),
+          ),
+      ],
+    );
+  }
+}
+
+class _ReadingCard extends ConsumerWidget {
+  const _ReadingCard({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final size = ref.watch(currentAffairsReadingSizeProvider);
+    final theme = Theme.of(context);
+    // Scale reading styles, leaving Android's own text scaling in effect.
+    return Theme(
+      data: theme.copyWith(
+        textTheme: theme.textTheme.apply(fontSizeFactor: size.factor),
+      ),
+      child: child,
+    );
+  }
+}
+
 class _StoriesTab extends ConsumerWidget {
   const _StoriesTab({
     required this.date,
@@ -504,7 +570,7 @@ class _StoriesTab extends ConsumerWidget {
               )
             else
               for (final story in shown) ...[
-                _StoryCard(story: story),
+                _ReadingCard(child: _StoryCard(story: story)),
                 const SizedBox(height: AppSpacing.md),
               ],
             if (day.quiz != null) _QuizCta(onTap: onQuiz, quizId: day.quiz!.id),
@@ -925,7 +991,7 @@ class _QuizTab extends ConsumerWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             for (final question in questions) ...[
-              _QuizCard(question: question),
+              _ReadingCard(child: _QuizCard(question: question)),
               const SizedBox(height: AppSpacing.md),
             ],
           ],
@@ -1089,7 +1155,10 @@ class _OptionTile extends StatelessWidget {
               Expanded(
                 child: Text(
                   text,
-                  style: const TextStyle(color: _ink, height: 1.4),
+                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                    color: _ink,
+                    height: 1.4,
+                  ),
                 ),
               ),
               if (mark != null)
