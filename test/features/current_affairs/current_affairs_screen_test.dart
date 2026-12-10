@@ -1,3 +1,5 @@
+import 'dart:ui' as ui;
+
 import 'package:examtree/core/theme/app_theme.dart';
 import 'package:examtree/features/current_affairs/domain/current_affairs_day.dart';
 import 'package:examtree/features/current_affairs/presentation/current_affairs_screen.dart';
@@ -109,6 +111,7 @@ void main() {
     WidgetTester tester, {
     required CurrentAffairsFeed feed,
     double textScale = 1,
+    List<DayStory>? dayStories,
     Size size = const Size(390, 844),
     Locale locale = const Locale('en'),
   }) async {
@@ -125,7 +128,9 @@ void main() {
             (ref) => QuestionLanguage.english,
           ),
           currentAffairsFeedProvider('en').overrideWith((ref) => feed),
-          currentAffairsStoriesProvider('day-3').overrideWith((ref) => stories),
+          currentAffairsStoriesProvider('day-3').overrideWith(
+            (ref) => dayStories ?? stories,
+          ),
           currentAffairsStoriesProvider('day-2').overrideWith(
             (ref) => const [
               DayStory(
@@ -214,6 +219,63 @@ void main() {
 
     await chooseSize('standard');
     expect(sizeOf(summary), originalSummary);
+    expect(tester.takeException(), isNull);
+  });
+
+  const photoUrl = 'https://example.org/examtree-test-photo.jpg';
+  const photoStory = DayStory(
+    title: 'Photo story',
+    summary: 'The lead stays visible.',
+    points: ['A key point'],
+    more: [],
+    topics: ['national'],
+    topicLabels: {'national': 'National'},
+    image: DayStoryImage(photoUrl, 'Photo caption', 'Photo credit'),
+    quickFacts: DayStoryFacts('Institution', [DayStoryNote('Founded', '1935')]),
+  );
+
+  testWidgets('shows the story image, credit and lead without opening it', (
+    tester,
+  ) async {
+    final recorder = ui.PictureRecorder();
+    ui.Canvas(recorder).drawColor(Colors.blue, ui.BlendMode.src);
+    final picture = recorder.endRecording();
+    final image = picture.toImageSync(12, 8);
+    picture.dispose();
+
+    final cache = PaintingBinding.instance.imageCache;
+    const provider = NetworkImage(photoUrl);
+    cache.putIfAbsent(provider, () {
+      return OneFrameImageStreamCompleter(
+        Future.value(ImageInfo(image: image)),
+      );
+    });
+    addTearDown(() => cache.evict(provider));
+
+    await pumpScreen(tester, feed: feedWithDay(), dayStories: [photoStory]);
+    await tester.pumpAndSettle();
+
+    expect(find.byType(Image), findsWidgets);
+    expect(find.text('Photo caption'), findsOneWidget);
+    expect(find.text('Photo credit'), findsOneWidget);
+    expect(find.text('The lead stays visible.'), findsOneWidget);
+    expect(find.text('Institution'), findsOneWidget);
+    expect(find.text('Founded: 1935', findRichText: true), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('keeps the topic banner and lead if a photo fails', (
+    tester,
+  ) async {
+    final cache = PaintingBinding.instance.imageCache;
+    const provider = NetworkImage(photoUrl);
+    cache.evict(provider);
+    await pumpScreen(tester, feed: feedWithDay(), dayStories: [photoStory]);
+    await tester.pumpAndSettle();
+
+    expect(find.text('NATIONAL'), findsOneWidget);
+    expect(find.text('The lead stays visible.'), findsOneWidget);
+    expect(find.text('Photo caption'), findsNothing);
     expect(tester.takeException(), isNull);
   });
 
@@ -334,6 +396,34 @@ void main() {
       expect(tester.takeException(), isNull);
     });
   }
+
+  testWidgets('long feeds have a scroll thumb and a back-to-top button', (
+    tester,
+  ) async {
+    await pumpScreen(
+      tester,
+      feed: feedWithDay(),
+      dayStories: List.filled(12, stories.first),
+    );
+
+    expect(find.byKey(const Key('current-affairs-scrollbar')), findsOneWidget);
+    expect(find.byTooltip('Back to top'), findsNothing);
+
+    final page = find.byKey(const Key('current-affairs-scroll'));
+    await tester.drag(page, const Offset(0, -620));
+    await tester.pumpAndSettle();
+
+    expect(find.byTooltip('Back to top'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('current-affairs-back-to-top')));
+    await tester.pumpAndSettle();
+
+    expect(find.byTooltip('Back to top'), findsNothing);
+    expect(
+      tester.getRect(find.byKey(const Key('current-affairs-header'))).top,
+      inInclusiveRange(0, 48),
+    );
+    expect(tester.takeException(), isNull);
+  });
 
   testWidgets('remains usable at 200 percent text scaling', (tester) async {
     await pumpScreen(tester, textScale: 2, feed: feedWithDay());

@@ -467,12 +467,11 @@ class HomeScreen extends ConsumerWidget {
         actionState.action?.kind == HomePrimaryActionKind.reviseDue &&
         continueLearningSetting.isVisible &&
         homeConfig.sectionOrder.contains('continue_learning');
+    const studySections = ['continue_learning', 'today_goal', 'recommended_learning'];
     final sectionKeys = promoteRevision
         ? [
-            'continue_learning',
-            ...homeConfig.sectionOrder.where(
-              (key) => key != 'continue_learning',
-            ),
+            ...studySections.where(homeConfig.sectionOrder.contains),
+            ...homeConfig.sectionOrder.where((key) => !studySections.contains(key)),
           ]
         : homeConfig.sectionOrder;
     final orderedSections = sectionKeys

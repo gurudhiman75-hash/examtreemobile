@@ -6,12 +6,17 @@ import 'package:examtree/core/models/exam_model.dart';
 import 'package:examtree/core/models/result_model.dart';
 import 'package:examtree/core/theme/app_theme.dart';
 import 'package:examtree/features/auth/presentation/providers/auth_providers.dart';
+import 'package:examtree/features/companion/domain/daily_companion.dart';
+import 'package:examtree/features/companion/presentation/providers/daily_companion_providers.dart';
+import 'package:examtree/features/content_planning/domain/mobile_content_plan_item.dart';
+import 'package:examtree/features/content_planning/presentation/mobile_content_planning_providers.dart';
 import 'package:examtree/features/exams/domain/exam_catalog.dart';
 import 'package:examtree/features/exams/presentation/providers/exam_catalog_providers.dart';
 import 'package:examtree/features/exams/presentation/providers/exam_providers.dart';
 import 'package:examtree/features/home/presentation/home_screen.dart';
 import 'package:examtree/features/profile/presentation/providers/analytics_providers.dart';
 import 'package:examtree/features/results/presentation/providers/result_providers.dart';
+import 'package:examtree/shared/layouts/app_scaffold_v2.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -37,6 +42,10 @@ void main() {
     await loadFont(
       'MaterialIcons',
       'test/features/home/presentation/goldens/MaterialIcons-Regular.otf',
+    );
+    await loadFont(
+      'PlusJakartaSans',
+      'assets/fonts/PlusJakartaSans_800ExtraBold.ttf',
     );
     goldenFontsLoaded = true;
   }
@@ -211,6 +220,7 @@ void main() {
     required List<Exam> available,
     required List<Result> results,
     required Analytics analyticsValue,
+    bool showStudyDashboard = false,
   }) async {
     await tester.runAsync(loadGoldenFonts);
 
@@ -233,6 +243,51 @@ void main() {
             (ref) async => catalogSnapshot(available),
           ),
           userResultsProvider.overrideWith((ref) async => results),
+          dailyCompanionSnapshotProvider.overrideWith(
+            (ref) async => DailyCompanionSnapshot(
+              settings: const StudyCompanionSettings(dailyQuestionGoal: 10),
+              completedToday: 0,
+              items: [
+                if (showStudyDashboard)
+                  for (var i = 0; i < 5; i++)
+                    RevisionItem(
+                      id: 'revision-$i',
+                      sourceAttemptId: 'attempt-$i',
+                      testId: 'test-$i',
+                      testName: 'Mock $i',
+                      section: 'Quantitative Aptitude',
+                      questionText: 'Question $i',
+                      options: const ['A', 'B'],
+                      selectedIndex: 0,
+                      correctIndex: 1,
+                      explanation: 'Explanation $i',
+                      reasons: const {RevisionReason.incorrect},
+                      timeTakenSeconds: 45,
+                      dueAt: fixedNow.subtract(const Duration(minutes: 5)),
+                      stage: 0,
+                      createdAt: fixedNow.subtract(const Duration(days: 1)),
+                    ),
+              ],
+            ),
+          ),
+          mobileContentPlanProvider('home_learn').overrideWith(
+            (ref) async => showStudyDashboard
+                ? const [
+                    MobileContentPlanItem(
+                      id: 'recommendation',
+                      slotKey: 'home_learn',
+                      entityType: 'test_series',
+                      entityId: 'series-1',
+                      displayLabel: 'Featured test series',
+                      badgeText: '',
+                      languageCode: 'en',
+                      sortOrder: 0,
+                    ),
+                  ]
+                : const [],
+          ),
+          mobileContentPlanProvider('home_current_affairs')
+              .overrideWith((ref) async => const []),
         ],
         child: MaterialApp(
           debugShowCheckedModeBanner: false,
@@ -242,6 +297,9 @@ void main() {
             ),
           ),
           home: Scaffold(
+            bottomNavigationBar: showStudyDashboard
+                ? ExamTreeBottomNavigation(selectedIndex: 0, onSelected: (_) {})
+                : null,
             body: MediaQuery(
               data: const MediaQueryData(
                 size: phoneSize,
@@ -321,10 +379,7 @@ void main() {
       analyticsValue: analytics(),
     );
 
-    await tester.drag(
-      find.byType(CustomScrollView),
-      const Offset(0, -780),
-    );
+    await tester.drag(find.byType(CustomScrollView), const Offset(0, -780));
     await tester.pump(const Duration(milliseconds: 500));
 
     await expectLater(
@@ -332,6 +387,28 @@ void main() {
       matchesGoldenFile('goldens/home_populated_lower_390x844.png'),
     );
   });
+
+  testWidgets(
+    'study dashboard and phone navigation match the approved design',
+    (tester) async {
+      await pumpHome(
+        tester,
+        active: const [],
+        available: const [],
+        results: [result()],
+        analyticsValue: analytics(),
+        showStudyDashboard: true,
+      );
+
+      expect(find.text('Start revision'), findsOneWidget);
+      expect(find.text('Today’s Activity'), findsOneWidget);
+      expect(find.text('CA'), findsOneWidget);
+      await expectLater(
+        find.byType(Scaffold),
+        matchesGoldenFile('goldens/home_study_dashboard_390x844.png'),
+      );
+    },
+  );
 
   testWidgets('empty Home matches its truthful phone baseline', (tester) async {
     await pumpHome(

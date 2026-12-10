@@ -9,11 +9,15 @@ class DayStory {
     required this.more,
     required this.topics,
     required this.topicLabels,
+    this.image,
+    this.quickFacts,
   });
 
   final String title;
   final String summary;
   final List<String> points;
+  final DayStoryImage? image;
+  final DayStoryFacts? quickFacts;
 
   /// Background, why it matters and revision note, each with the label the
   /// editor's language uses.
@@ -22,6 +26,21 @@ class DayStory {
   final Map<String, String> topicLabels;
 
   String labelFor(String key) => topicLabels[key] ?? key;
+}
+
+class DayStoryImage {
+  const DayStoryImage(this.url, this.caption, this.credit);
+
+  final String url;
+  final String caption;
+  final String credit;
+}
+
+class DayStoryFacts {
+  const DayStoryFacts(this.name, this.rows);
+
+  final String name;
+  final List<DayStoryNote> rows;
 }
 
 class DayStoryNote {
@@ -72,6 +91,13 @@ QuickDay? quickDay(String publicCode) {
 }
 
 const _tagLabels = {'Study tags', 'विषय टैग', 'ਵਿਸ਼ਾ ਟੈਗ'};
+final _picture = RegExp(
+  r'^!\[([^\]]*)\]\((https://[^)\s]+)(?:\s+"([^"]*)")?\)$',
+);
+final _factsHeading = RegExp(
+  r'^>\s*\*\*(?:Quick facts|संक्षिप्त जानकारी|ਸੰਖੇਪ ਜਾਣਕਾਰੀ):\*\*\s*(.+)$',
+);
+final _factRow = RegExp(r'^>\s*([^:]+):\s*(.+)$');
 final _answerLabel = RegExp(r'^\*\*(?:Answer|उत्तर|ਉੱਤਰ):\*\*');
 final _blockSplit = RegExp(r'\n\s*\n');
 final _chunkSplit = RegExp(r'\n\s*---+\s*\n');
@@ -88,6 +114,8 @@ List<DayStory> parseDay(String markdown) {
   final stories = <DayStory>[];
   for (final chunk in markdown.replaceAll('\r\n', '\n').split(_chunkSplit)) {
     var title = '';
+    DayStoryImage? image;
+    DayStoryFacts? quickFacts;
     final points = <String>[];
     final more = <DayStoryNote>[];
     final topics = <String>[];
@@ -99,6 +127,40 @@ List<DayStory> parseDay(String markdown) {
       if (heading != null) {
         title = heading[1]!.trim();
         continue;
+      }
+      // Images and quick facts are metadata, not part of the story lead.
+      if (block.startsWith('![')) {
+        final picture = _picture.firstMatch(block);
+        if (picture != null) {
+          final url = Uri.tryParse(picture[2]!);
+          if (url != null && url.host.isNotEmpty && url.userInfo.isEmpty) {
+            image = DayStoryImage(
+              picture[2]!,
+              picture[1]!.trim(),
+              (picture[3] ?? '').trim(),
+            );
+          }
+        }
+        continue;
+      }
+      if (block.startsWith('>')) {
+        final lines = block.split('\n');
+        final factsHeading = _factsHeading.firstMatch(lines.first.trim());
+        if (factsHeading != null) {
+          final rows = <DayStoryNote>[];
+          for (final line in lines.skip(1)) {
+            final row = _factRow.firstMatch(line.trim());
+            if (row != null &&
+                row[1]!.trim().isNotEmpty &&
+                row[2]!.trim().isNotEmpty) {
+              rows.add(DayStoryNote(row[1]!.trim(), row[2]!.trim()));
+            }
+          }
+          if (rows.isNotEmpty) {
+            quickFacts = DayStoryFacts(factsHeading[1]!.trim(), rows);
+          }
+          continue;
+        }
       }
       if (block.contains('(topic:')) {
         for (final match in RegExp(
@@ -175,6 +237,8 @@ List<DayStory> parseDay(String markdown) {
         more: more,
         topics: topics,
         topicLabels: topicLabels,
+        image: image,
+        quickFacts: quickFacts,
       ),
     );
   }
