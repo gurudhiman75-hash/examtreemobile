@@ -196,7 +196,7 @@ void main() {
     expect(find.text("Today’s Activity"), findsOneWidget);
   });
 
-  testWidgets('due revision becomes primary before generic test discovery', (tester) async {
+  testWidgets('due revision keeps the banner first and stays in Continue Learning', (tester) async {
     await pumpHome(
       tester,
       active: const [],
@@ -205,6 +205,11 @@ void main() {
       dueRevisionCount: 3,
     );
 
+    final banner = find.text('Your Preparation\nStarts Here');
+    final revision = find.text('Start revision');
+    expect(banner.hitTestable(), findsOneWidget);
+    expect(revision.hitTestable(), findsNothing);
+    await scrollHome(tester, 880);
     expect(find.text('DUE FOR REVISION'), findsOneWidget);
     expect(find.text('3 questions to revisit'), findsOneWidget);
     expect(find.text('Start revision'), findsOneWidget);

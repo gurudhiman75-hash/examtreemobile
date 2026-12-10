@@ -463,18 +463,7 @@ class HomeScreen extends ConsumerWidget {
         section.id: MobileCustomHomeSectionView(section: section),
     };
 
-    final promoteRevision =
-        actionState.action?.kind == HomePrimaryActionKind.reviseDue &&
-        continueLearningSetting.isVisible &&
-        homeConfig.sectionOrder.contains('continue_learning');
-    const studySections = ['continue_learning', 'today_goal', 'recommended_learning'];
-    final sectionKeys = promoteRevision
-        ? [
-            ...studySections.where(homeConfig.sectionOrder.contains),
-            ...homeConfig.sectionOrder.where((key) => !studySections.contains(key)),
-          ]
-        : homeConfig.sectionOrder;
-    final orderedSections = sectionKeys
+    final orderedSections = homeConfig.sectionOrder
         .map((key) => configurableSections[key])
         .whereType<Widget>()
         .toList(growable: false);

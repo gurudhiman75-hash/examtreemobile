@@ -389,7 +389,7 @@ void main() {
   });
 
   testWidgets(
-    'study dashboard and phone navigation match the approved design',
+    'study cards remain below the Home banner with the phone navigation',
     (tester) async {
       await pumpHome(
         tester,
@@ -400,6 +400,14 @@ void main() {
         showStudyDashboard: true,
       );
 
+      expect(find.text('Your Preparation\nStarts Here').hitTestable(), findsOneWidget);
+      expect(find.text('Start revision').hitTestable(), findsNothing);
+      await tester.scrollUntilVisible(
+        find.text('Continue Learning'),
+        300,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.pumpAndSettle();
       expect(find.text('Start revision'), findsOneWidget);
       expect(find.text('Today’s Activity'), findsOneWidget);
       expect(find.text('CA'), findsOneWidget);
