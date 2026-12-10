@@ -32,9 +32,29 @@ class CurrentAffairsScreen extends ConsumerStatefulWidget {
 }
 
 class _CurrentAffairsScreenState extends ConsumerState<CurrentAffairsScreen> {
+  final _feedScroll = ScrollController();
   _Tab _tab = _Tab.stories;
   String? _date;
   String _topic = 'all';
+
+  @override
+  void dispose() {
+    _feedScroll.dispose();
+    super.dispose();
+  }
+
+  void _backToTop() {
+    if (!_feedScroll.hasClients) return;
+    if (MediaQuery.of(context).disableAnimations) {
+      _feedScroll.jumpTo(0);
+      return;
+    }
+    _feedScroll.animateTo(
+      0,
+      duration: const Duration(milliseconds: 280),
+      curve: Curves.easeOutCubic,
+    );
+  }
 
   Future<void> _refresh(String language) async {
     ref.invalidate(currentAffairsFeedProvider(language));
@@ -108,81 +128,127 @@ class _CurrentAffairsScreenState extends ConsumerState<CurrentAffairsScreen> {
             ? null
             : feed.days.firstWhere((entry) => entry.key == selected).value;
 
-        return RefreshIndicator(
-          onRefresh: () => _refresh(language),
-          child: ListView(
-            key: const Key('current-affairs-scroll'),
-            physics: const AlwaysScrollableScrollPhysics(),
-            padding: EdgeInsets.fromLTRB(
-              gutter,
-              AppSpacing.sm,
-              gutter,
-              AppSpacing.xxl,
-            ),
-            children: [
-              _Header(language: language, onLanguage: _pickLanguage),
-              const SizedBox(height: AppSpacing.md),
-              if (feed.days.isEmpty && feed.earlier.isEmpty)
-                const _EmptyState()
-              else ...[
-                if (feed.days.isNotEmpty) ...[
-                  _DayStrip(
-                    days: available,
-                    selected: selected!,
-                    onSelect: (value) => setState(() {
-                      _date = value;
-                      _topic = 'all';
-                    }),
-                  ),
-                  const SizedBox(height: AppSpacing.md),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: _TabSwitch(
-                          tab: _tab,
-                          quizId: day?.quiz?.id,
-                          onChanged: (value) => setState(() => _tab = value),
-                        ),
+        final hasContent = feed.days.isNotEmpty || feed.earlier.isNotEmpty;
+        final list = ListView(
+          key: const Key('current-affairs-scroll'),
+          controller: _feedScroll,
+          primary: false,
+          physics: const AlwaysScrollableScrollPhysics(),
+          padding: EdgeInsets.fromLTRB(
+            gutter,
+            AppSpacing.sm,
+            gutter,
+            AppSpacing.xxl + (hasContent ? 56 : 0),
+          ),
+          children: [
+            _Header(language: language, onLanguage: _pickLanguage),
+            const SizedBox(height: AppSpacing.md),
+            if (feed.days.isEmpty && feed.earlier.isEmpty)
+              const _EmptyState()
+            else ...[
+              if (feed.days.isNotEmpty) ...[
+                _DayStrip(
+                  days: available,
+                  selected: selected!,
+                  onSelect: (value) => setState(() {
+                    _date = value;
+                    _topic = 'all';
+                  }),
+                ),
+                const SizedBox(height: AppSpacing.md),
+                Row(
+                  children: [
+                    Expanded(
+                      child: _TabSwitch(
+                        tab: _tab,
+                        quizId: day?.quiz?.id,
+                        onChanged: (value) => setState(() => _tab = value),
                       ),
-                      const SizedBox(width: AppSpacing.sm),
-                      const _ReadingSizeButton(),
-                    ],
-                  ),
-                  const SizedBox(height: AppSpacing.md),
-                  if (_tab == _Tab.stories)
-                    _StoriesTab(
-                      date: selected,
-                      day: day!,
-                      topic: _topic,
-                      language: language,
-                      onTopic: (value) => setState(() => _topic = value),
-                      onQuiz: () => setState(() => _tab = _Tab.quiz),
-                    )
-                  else
-                    _QuizTab(date: selected, quizId: day?.quiz?.id),
-                ],
-                if (feed.earlier.isNotEmpty) ...[
-                  const SizedBox(height: AppSpacing.xl),
-                  Text(
-                    'Earlier briefings and PDFs',
-                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                      color: _ink,
-                      fontWeight: FontWeight.w900,
                     ),
-                  ),
-                  const SizedBox(height: AppSpacing.sm),
-                  for (var i = 0; i < feed.earlier.length; i++) ...[
-                    _CurrentAffairsCard(
-                      resource: feed.earlier[i],
-                      onTap: () => _open(feed.earlier[i]),
-                    ),
-                    if (i != feed.earlier.length - 1)
-                      const SizedBox(height: AppSpacing.sm),
+                    const SizedBox(width: AppSpacing.sm),
+                    const _ReadingSizeButton(),
                   ],
+                ),
+                const SizedBox(height: AppSpacing.md),
+                if (_tab == _Tab.stories)
+                  _StoriesTab(
+                    date: selected,
+                    day: day!,
+                    topic: _topic,
+                    language: language,
+                    onTopic: (value) => setState(() => _topic = value),
+                    onQuiz: () => setState(() => _tab = _Tab.quiz),
+                  )
+                else
+                  _QuizTab(date: selected, quizId: day?.quiz?.id),
+              ],
+              if (feed.earlier.isNotEmpty) ...[
+                const SizedBox(height: AppSpacing.xl),
+                Text(
+                  'Earlier briefings and PDFs',
+                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                    color: _ink,
+                    fontWeight: FontWeight.w900,
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.sm),
+                for (var i = 0; i < feed.earlier.length; i++) ...[
+                  _CurrentAffairsCard(
+                    resource: feed.earlier[i],
+                    onTap: () => _open(feed.earlier[i]),
+                  ),
+                  if (i != feed.earlier.length - 1)
+                    const SizedBox(height: AppSpacing.sm),
                 ],
               ],
             ],
-          ),
+          ],
+        );
+
+        final topLabel = switch (Localizations.localeOf(context).languageCode) {
+          'hi' => 'ऊपर जाएँ',
+          'pa' => 'ਉੱਪਰ ਜਾਓ',
+          _ => 'Back to top',
+        };
+        return Stack(
+          fit: StackFit.expand,
+          children: [
+            RefreshIndicator(
+              onRefresh: () => _refresh(language),
+              child: ScrollConfiguration(
+                behavior: ScrollConfiguration.of(context).copyWith(
+                  scrollbars: false,
+                ),
+                child: Scrollbar(
+                  key: const Key('current-affairs-scrollbar'),
+                  controller: _feedScroll,
+                  thumbVisibility: true,
+                  interactive: true,
+                  thickness: 8,
+                  radius: const Radius.circular(8),
+                  child: list,
+                ),
+              ),
+            ),
+            PositionedDirectional(
+              end: 18,
+              bottom: 14,
+              child: AnimatedBuilder(
+                animation: _feedScroll,
+                builder: (context, child) =>
+                    _feedScroll.hasClients && _feedScroll.offset >= 220
+                    ? child!
+                    : const SizedBox.shrink(),
+                child: FloatingActionButton.small(
+                  key: const Key('current-affairs-back-to-top'),
+                  heroTag: null,
+                  tooltip: topLabel,
+                  onPressed: _backToTop,
+                  child: const Icon(Icons.arrow_upward_rounded),
+                ),
+              ),
+            ),
+          ],
         );
       },
     );

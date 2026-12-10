@@ -397,6 +397,34 @@ void main() {
     });
   }
 
+  testWidgets('long feeds have a scroll thumb and a back-to-top button', (
+    tester,
+  ) async {
+    await pumpScreen(
+      tester,
+      feed: feedWithDay(),
+      dayStories: List.filled(12, stories.first),
+    );
+
+    expect(find.byKey(const Key('current-affairs-scrollbar')), findsOneWidget);
+    expect(find.byTooltip('Back to top'), findsNothing);
+
+    final page = find.byKey(const Key('current-affairs-scroll'));
+    await tester.drag(page, const Offset(0, -620));
+    await tester.pumpAndSettle();
+
+    expect(find.byTooltip('Back to top'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('current-affairs-back-to-top')));
+    await tester.pumpAndSettle();
+
+    expect(find.byTooltip('Back to top'), findsNothing);
+    expect(
+      tester.getRect(find.byKey(const Key('current-affairs-header'))).top,
+      inInclusiveRange(0, 48),
+    );
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('remains usable at 200 percent text scaling', (tester) async {
     await pumpScreen(tester, textScale: 2, feed: feedWithDay());
 
