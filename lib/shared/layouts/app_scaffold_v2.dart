@@ -452,90 +452,125 @@ class _AppScaffoldState extends ConsumerState<AppScaffold> {
       floatingActionButtonLocation: FloatingActionButtonLocation.endFloat,
       bottomNavigationBar: expandedNavigation
           ? null
-          : DecoratedBox(
-              decoration: BoxDecoration(
-                color: Colors.white,
-                border: const Border(top: BorderSide(color: Color(0xFFE8EDF3))),
-                boxShadow: [
-                  BoxShadow(
-                    color: const Color(0xFF10264A).withValues(alpha: 0.07),
-                    blurRadius: 24,
-                    offset: const Offset(0, -6),
-                  ),
-                ],
-              ),
-              child: SafeArea(
-                top: false,
-                child: NavigationBarTheme(
-                  data: NavigationBarThemeData(
-                    height: 72,
-                    backgroundColor: Colors.white,
-                    indicatorColor: const Color(0xFFFFF0C2),
-                    elevation: 0,
-                    labelBehavior:
-                        NavigationDestinationLabelBehavior.alwaysShow,
-                    iconTheme: WidgetStateProperty.resolveWith((states) {
-                      final selected = states.contains(WidgetState.selected);
-                      return IconThemeData(
-                        color: selected
-                            ? const Color(0xFF0B3A6F)
-                            : const Color(0xFF7B8796),
-                        size: selected ? 25 : 23,
-                      );
-                    }),
-                    labelTextStyle: WidgetStateProperty.resolveWith((states) {
-                      final selected = states.contains(WidgetState.selected);
-                      return TextStyle(
-                        color: selected
-                            ? const Color(0xFF0B3A6F)
-                            : const Color(0xFF526277),
-                        fontSize: 12,
-                        fontWeight: selected
-                            ? FontWeight.w800
-                            : FontWeight.w600,
-                        letterSpacing: 0.1,
-                      );
-                    }),
-                  ),
-                  child: NavigationBar(
-                    selectedIndex: currentIndex,
-                    onDestinationSelected: _goBranch,
-                    destinations: [
-                      NavigationDestination(
-                        icon: Icon(Icons.home_outlined),
-                        selectedIcon: Icon(Icons.home_rounded),
-                        label: context.l10n.navHome,
-                        tooltip: context.l10n.navHome,
-                      ),
-                      NavigationDestination(
-                        icon: Icon(Icons.menu_book_outlined),
-                        selectedIcon: Icon(Icons.menu_book_rounded),
-                        label: context.l10n.navLearn,
-                        tooltip: context.l10n.navLearn,
-                      ),
-                      NavigationDestination(
-                        icon: Icon(Icons.assignment_outlined),
-                        selectedIcon: Icon(Icons.assignment_rounded),
-                        label: context.l10n.navTests,
-                        tooltip: context.l10n.navTests,
-                      ),
-                      NavigationDestination(
-                        icon: Icon(Icons.newspaper_outlined),
-                        selectedIcon: Icon(Icons.newspaper_rounded),
-                        label: context.l10n.navCurrentAffairs,
-                        tooltip: context.l10n.navCurrentAffairs,
-                      ),
-                      NavigationDestination(
-                        icon: Icon(Icons.bar_chart_outlined),
-                        selectedIcon: Icon(Icons.bar_chart_rounded),
-                        label: context.l10n.navResults,
-                        tooltip: context.l10n.navResults,
-                      ),
-                    ],
-                  ),
-                ),
-              ),
+          : ExamTreeBottomNavigation(
+              selectedIndex: currentIndex,
+              onSelected: _goBranch,
             ),
+    );
+  }
+}
+
+/// Phone navigation keeps the icon row aligned even when a label wraps.
+class ExamTreeBottomNavigation extends StatelessWidget {
+  const ExamTreeBottomNavigation({
+    super.key,
+    required this.selectedIndex,
+    required this.onSelected,
+  });
+
+  final int selectedIndex;
+  final ValueChanged<int> onSelected;
+
+  static const _icons = [
+    (Icons.home_outlined, Icons.home_rounded),
+    (Icons.menu_book_outlined, Icons.menu_book_rounded),
+    (Icons.assignment_outlined, Icons.assignment_rounded),
+    (Icons.newspaper_outlined, Icons.newspaper_rounded),
+    (Icons.bar_chart_outlined, Icons.bar_chart_rounded),
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    const navy = Color(0xFF162B47);
+    const slate = Color(0xFF526177);
+    const amber = Color(0xFFFFE8AE);
+    return DecoratedBox(
+      decoration: const BoxDecoration(
+        color: Colors.white,
+        border: Border(top: BorderSide(color: Color(0xFFE7E0D5))),
+      ),
+      child: SafeArea(
+        top: false,
+        child: Material(
+          type: MaterialType.transparency,
+          child: IntrinsicHeight(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                for (var index = 0; index < _icons.length; index++)
+                  Expanded(
+                    child: Semantics(
+                      label: localizedShellDestinationLabel(context, index),
+                      selected: selectedIndex == index,
+                      button: true,
+                      excludeSemantics: true,
+                      onTap: () => onSelected(index),
+                      child: Tooltip(
+                        message: localizedShellDestinationLabel(context, index),
+                        excludeFromSemantics: true,
+                        child: InkWell(
+                          onTap: () => onSelected(index),
+                          child: Padding(
+                            padding: const EdgeInsets.fromLTRB(3, 7, 3, 8),
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                AnimatedContainer(
+                                  duration:
+                                      MediaQuery.disableAnimationsOf(context)
+                                      ? Duration.zero
+                                      : const Duration(milliseconds: 150),
+                                  width: 44,
+                                  height: 31,
+                                  decoration: BoxDecoration(
+                                    color: selectedIndex == index
+                                        ? amber
+                                        : Colors.transparent,
+                                    borderRadius: BorderRadius.circular(16),
+                                  ),
+                                  alignment: Alignment.center,
+                                  child: Icon(
+                                    selectedIndex == index
+                                        ? _icons[index].$2
+                                        : _icons[index].$1,
+                                    size: 23,
+                                    color: selectedIndex == index
+                                        ? navy
+                                        : slate,
+                                  ),
+                                ),
+                                const SizedBox(height: 3),
+                                Text(
+                                  index == 3
+                                      ? context.l10n.navCurrentAffairsShort
+                                      : localizedShellDestinationLabel(
+                                          context,
+                                          index,
+                                        ),
+                                  textAlign: TextAlign.center,
+                                  style: TextStyle(
+                                    color: selectedIndex == index
+                                        ? navy
+                                        : slate,
+                                    fontSize: 12,
+                                    fontWeight: selectedIndex == index
+                                        ? FontWeight.w800
+                                        : FontWeight.w600,
+                                    height: 1.18,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

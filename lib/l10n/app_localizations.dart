@@ -1546,6 +1546,30 @@ abstract class AppLocalizations {
   /// **'Exam Categories'**
   String get homeExamCategories;
 
+  /// No description provided for @homeTodayActivity.
+  ///
+  /// In en, this message translates to:
+  /// **'Today’s Activity'**
+  String get homeTodayActivity;
+
+  /// No description provided for @homeActivityTestsCompleted.
+  ///
+  /// In en, this message translates to:
+  /// **'Tests completed'**
+  String get homeActivityTestsCompleted;
+
+  /// No description provided for @homeActivityViewResults.
+  ///
+  /// In en, this message translates to:
+  /// **'View results'**
+  String get homeActivityViewResults;
+
+  /// No description provided for @navCurrentAffairsShort.
+  ///
+  /// In en, this message translates to:
+  /// **'CA'**
+  String get navCurrentAffairsShort;
+
   /// No description provided for @homeSeeAll.
   ///
   /// In en, this message translates to:

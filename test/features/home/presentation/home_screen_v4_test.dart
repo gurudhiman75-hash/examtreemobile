@@ -37,7 +37,7 @@ void main() {
         updatedAt: now,
       );
 
-  Result result() => Result(
+  Result result({DateTime? completedAt}) => Result(
         id: 'result-1',
         attemptId: 'attempt-1',
         userId: 'student-1',
@@ -48,7 +48,7 @@ void main() {
         correctCount: 74,
         incorrectCount: 16,
         skippedCount: 10,
-        calculatedAt: now.subtract(const Duration(days: 2)),
+        calculatedAt: completedAt ?? now.subtract(const Duration(days: 2)),
         testName: 'SSC diagnostic mock',
         percentageScore: 74,
         rawScore: 74,
@@ -193,7 +193,7 @@ void main() {
     expect(find.text('Continue Learning'), findsOneWidget);
     expect(find.text('Resume test'), findsOneWidget);
     expect(find.text('SSC CGL full mock'), findsOneWidget);
-    expect(find.text("Today's Goal"), findsOneWidget);
+    expect(find.text("Today’s Activity"), findsOneWidget);
   });
 
   testWidgets('due revision becomes primary before generic test discovery', (tester) async {
@@ -205,10 +205,36 @@ void main() {
       dueRevisionCount: 3,
     );
 
-    await scrollHome(tester, 880);
     expect(find.text('DUE FOR REVISION'), findsOneWidget);
     expect(find.text('3 questions to revisit'), findsOneWidget);
     expect(find.text('Start revision'), findsOneWidget);
+  });
+
+  testWidgets('daily activity excludes prior days at large text sizes', (
+    tester,
+  ) async {
+    await pumpHome(
+      tester,
+      active: const [],
+      available: const [],
+      results: [
+        result(),
+        result(completedAt: now.toUtc()),
+      ],
+      textScale: 2,
+      size: const Size(320, 760),
+    );
+
+    await tester.scrollUntilVisible(
+      find.text('View results'),
+      350,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(find.text('Today’s Activity'), findsOneWidget);
+    expect(find.text('Tests completed'), findsOneWidget);
+    expect(find.text('1'), findsOneWidget);
+    expect(find.text('82%'), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('new learner stays truthful when catalogue is empty', (tester) async {
