@@ -75,92 +75,116 @@ class _CurrentAffairsScreenState extends ConsumerState<CurrentAffairsScreen> {
     final feedAsync = ref.watch(currentAffairsFeedProvider(language));
 
     return SafeArea(
-      child: feedAsync.when(
-        loading: () => const _LoadingState(),
-        error: (error, stackTrace) => NetworkFailureView(
-          error: error,
-          fallbackTitle: context.l10n.caUnableToLoadCurrentAffairs,
-          onRetry: () => ref.invalidate(currentAffairsFeedProvider(language)),
-        ),
-        data: (feed) {
-          final available = feed.days.map((entry) => entry.key).toList();
-          final selected = _date != null && available.contains(_date)
-              ? _date
-              : (available.isEmpty ? null : available.first);
-          final day = selected == null
-              ? null
-              : feed.days.firstWhere((entry) => entry.key == selected).value;
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final gutter = ((constraints.maxWidth - 720) / 2)
+              .clamp(16.0, double.infinity)
+              .toDouble();
+          return _buildFeed(context, feedAsync, language, gutter);
+        },
+      ),
+    );
+  }
 
-          return RefreshIndicator(
-            onRefresh: () => _refresh(language),
-            child: ListView(
-              key: const Key('current-affairs-scroll'),
-              physics: const AlwaysScrollableScrollPhysics(),
-              padding: const EdgeInsets.fromLTRB(
-                16,
-                AppSpacing.sm,
-                16,
-                AppSpacing.xxl,
-              ),
-              children: [
-                _Header(language: language, onLanguage: _pickLanguage),
-                const SizedBox(height: AppSpacing.md),
-                if (feed.days.isEmpty && feed.earlier.isEmpty)
-                  const _EmptyState()
-                else ...[
-                  if (feed.days.isNotEmpty) ...[
-                    _DayStrip(
-                      days: available,
-                      selected: selected!,
-                      onSelect: (value) => setState(() {
-                        _date = value;
-                        _topic = 'all';
-                      }),
-                    ),
-                    const SizedBox(height: AppSpacing.md),
-                    _TabSwitch(
-                      tab: _tab,
-                      quizId: day?.quiz?.id,
-                      onChanged: (value) => setState(() => _tab = value),
-                    ),
-                    const SizedBox(height: AppSpacing.md),
-                    if (_tab == _Tab.stories)
-                      _StoriesTab(
-                        date: selected,
-                        day: day!,
-                        topic: _topic,
-                        language: language,
-                        onTopic: (value) => setState(() => _topic = value),
-                        onQuiz: () => setState(() => _tab = _Tab.quiz),
-                      )
-                    else
-                      _QuizTab(date: selected, quizId: day?.quiz?.id),
-                  ],
-                  if (feed.earlier.isNotEmpty) ...[
-                    const SizedBox(height: AppSpacing.xl),
-                    Text(
-                      'Earlier briefings and PDFs',
-                      style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                        color: _ink,
-                        fontWeight: FontWeight.w900,
+  Widget _buildFeed(
+    BuildContext context,
+    AsyncValue<CurrentAffairsFeed> feedAsync,
+    String language,
+    double gutter,
+  ) {
+    return feedAsync.when(
+      loading: () => const _LoadingState(),
+      error: (error, stackTrace) => NetworkFailureView(
+        error: error,
+        fallbackTitle: context.l10n.caUnableToLoadCurrentAffairs,
+        onRetry: () => ref.invalidate(currentAffairsFeedProvider(language)),
+      ),
+      data: (feed) {
+        final available = feed.days.map((entry) => entry.key).toList();
+        final selected = _date != null && available.contains(_date)
+            ? _date
+            : (available.isEmpty ? null : available.first);
+        final day = selected == null
+            ? null
+            : feed.days.firstWhere((entry) => entry.key == selected).value;
+
+        return RefreshIndicator(
+          onRefresh: () => _refresh(language),
+          child: ListView(
+            key: const Key('current-affairs-scroll'),
+            physics: const AlwaysScrollableScrollPhysics(),
+            padding: EdgeInsets.fromLTRB(
+              gutter,
+              AppSpacing.sm,
+              gutter,
+              AppSpacing.xxl,
+            ),
+            children: [
+              _Header(language: language, onLanguage: _pickLanguage),
+              const SizedBox(height: AppSpacing.md),
+              if (feed.days.isEmpty && feed.earlier.isEmpty)
+                const _EmptyState()
+              else ...[
+                if (feed.days.isNotEmpty) ...[
+                  _DayStrip(
+                    days: available,
+                    selected: selected!,
+                    onSelect: (value) => setState(() {
+                      _date = value;
+                      _topic = 'all';
+                    }),
+                  ),
+                  const SizedBox(height: AppSpacing.md),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: _TabSwitch(
+                          tab: _tab,
+                          quizId: day?.quiz?.id,
+                          onChanged: (value) => setState(() => _tab = value),
+                        ),
                       ),
-                    ),
-                    const SizedBox(height: AppSpacing.sm),
-                    for (var i = 0; i < feed.earlier.length; i++) ...[
-                      _CurrentAffairsCard(
-                        resource: feed.earlier[i],
-                        onTap: () => _open(feed.earlier[i]),
-                      ),
-                      if (i != feed.earlier.length - 1)
-                        const SizedBox(height: AppSpacing.sm),
+                      const SizedBox(width: AppSpacing.sm),
+                      const _ReadingSizeButton(),
                     ],
+                  ),
+                  const SizedBox(height: AppSpacing.md),
+                  if (_tab == _Tab.stories)
+                    _StoriesTab(
+                      date: selected,
+                      day: day!,
+                      topic: _topic,
+                      language: language,
+                      onTopic: (value) => setState(() => _topic = value),
+                      onQuiz: () => setState(() => _tab = _Tab.quiz),
+                    )
+                  else
+                    _QuizTab(date: selected, quizId: day?.quiz?.id),
+                ],
+                if (feed.earlier.isNotEmpty) ...[
+                  const SizedBox(height: AppSpacing.xl),
+                  Text(
+                    'Earlier briefings and PDFs',
+                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                      color: _ink,
+                      fontWeight: FontWeight.w900,
+                    ),
+                  ),
+                  const SizedBox(height: AppSpacing.sm),
+                  for (var i = 0; i < feed.earlier.length; i++) ...[
+                    _CurrentAffairsCard(
+                      resource: feed.earlier[i],
+                      onTap: () => _open(feed.earlier[i]),
+                    ),
+                    if (i != feed.earlier.length - 1)
+                      const SizedBox(height: AppSpacing.sm),
                   ],
                 ],
               ],
-            ),
-          );
-        },
-      ),
+            ],
+          ),
+        );
+      },
     );
   }
 }
@@ -254,7 +278,7 @@ class _DayStrip extends StatelessWidget {
     final shown = days.take(14).toList(growable: false);
     final scaler = MediaQuery.textScalerOf(context);
     // Grows with the reader's text size so the day labels never clip.
-    final stripHeight = scaler.scale(11 * 1.25 + 14 * 1.25) + 28;
+    final stripHeight = (scaler.scale(13) + scaler.scale(16)) * 1.25 + 30;
     return SizedBox(
       height: stripHeight,
       child: ListView.separated(
@@ -276,7 +300,7 @@ class _DayStrip extends StatelessWidget {
               borderRadius: BorderRadius.circular(16),
               onTap: () => onSelect(key),
               child: Container(
-                width: scaler.scale(58).clamp(58, 110).toDouble(),
+                width: scaler.scale(76).clamp(76.0, double.infinity).toDouble(),
                 alignment: Alignment.center,
                 decoration: BoxDecoration(
                   color: on ? _navy : Colors.white,
@@ -288,36 +312,33 @@ class _DayStrip extends StatelessWidget {
                 ),
                 child: Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 4),
-                  child: FittedBox(
-                    fit: BoxFit.scaleDown,
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(
-                          index == 0
-                              ? 'Latest'
-                              : (date == null ? '' : _weekday(date)),
-                          maxLines: 1,
-                          style: TextStyle(
-                            fontSize: 11,
-                            height: 1.25,
-                            fontWeight: FontWeight.w700,
-                            color: on ? const Color(0xFFD5E1F0) : _muted,
-                          ),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        index == 0
+                            ? 'Latest'
+                            : (date == null ? '' : _weekday(date)),
+                        maxLines: 1,
+                        style: TextStyle(
+                          fontSize: 13,
+                          height: 1.25,
+                          fontWeight: FontWeight.w700,
+                          color: on ? const Color(0xFFD5E1F0) : _muted,
                         ),
-                        const SizedBox(height: 2),
-                        Text(
-                          date == null ? key : '${date.day} ${_month(date)}',
-                          maxLines: 1,
-                          style: TextStyle(
-                            fontSize: 14,
-                            height: 1.25,
-                            fontWeight: FontWeight.w800,
-                            color: on ? Colors.white : _ink,
-                          ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        date == null ? key : '${date.day} ${_month(date)}',
+                        maxLines: 1,
+                        style: TextStyle(
+                          fontSize: 16,
+                          height: 1.25,
+                          fontWeight: FontWeight.w800,
+                          color: on ? Colors.white : _ink,
                         ),
-                      ],
-                    ),
+                      ),
+                    ],
                   ),
                 ),
               ),
@@ -397,6 +418,64 @@ class _TabSwitch extends StatelessWidget {
           item(_Tab.quiz, 'Daily quiz'),
         ],
       ),
+    );
+  }
+}
+
+class _ReadingSizeButton extends ConsumerWidget {
+  const _ReadingSizeButton();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final size = ref.watch(currentAffairsReadingSizeProvider);
+    final (tooltip, standard, large, extraLarge) =
+        switch (Localizations.localeOf(context).languageCode) {
+          'hi' => ('अक्षर का आकार', 'सामान्य', 'बड़ा', 'बहुत बड़ा'),
+          'pa' => ('ਅੱਖਰਾਂ ਦਾ ਆਕਾਰ', 'ਆਮ', 'ਵੱਡਾ', 'ਬਹੁਤ ਵੱਡਾ'),
+          _ => ('Text size', 'Standard', 'Large', 'Extra large'),
+        };
+    final labels = [standard, large, extraLarge];
+
+    return PopupMenuButton<CurrentAffairsTextSize>(
+      key: const Key('current-affairs-text-size'),
+      tooltip: tooltip,
+      initialValue: size,
+      onSelected: ref.read(currentAffairsReadingSizeProvider.notifier).select,
+      style: IconButton.styleFrom(
+        minimumSize: const Size.square(48),
+        foregroundColor: _navy,
+        backgroundColor: const Color(0xFFE9EDF4),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+      ),
+      icon: const Icon(Icons.text_fields),
+      itemBuilder: (context) => [
+        for (final option in CurrentAffairsTextSize.values)
+          CheckedPopupMenuItem(
+            key: Key('current-affairs-size-${option.name}'),
+            value: option,
+            checked: option == size,
+            child: Text(labels[option.index]),
+          ),
+      ],
+    );
+  }
+}
+
+class _ReadingCard extends ConsumerWidget {
+  const _ReadingCard({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final size = ref.watch(currentAffairsReadingSizeProvider);
+    final theme = Theme.of(context);
+    // Scale reading styles, leaving Android's own text scaling in effect.
+    return Theme(
+      data: theme.copyWith(
+        textTheme: theme.textTheme.apply(fontSizeFactor: size.factor),
+      ),
+      child: child,
     );
   }
 }
@@ -504,7 +583,7 @@ class _StoriesTab extends ConsumerWidget {
               )
             else
               for (final story in shown) ...[
-                _StoryCard(story: story),
+                _ReadingCard(child: _StoryCard(story: story)),
                 const SizedBox(height: AppSpacing.md),
               ],
             if (day.quiz != null) _QuizCta(onTap: onQuiz, quizId: day.quiz!.id),
@@ -727,8 +806,7 @@ class _StoryCard extends StatelessWidget {
                     height: 1.3,
                   ),
                 ),
-                if (story.image case final photo?)
-                  _StoryPhoto(photo: photo),
+                if (story.image case final photo?) _StoryPhoto(photo: photo),
                 if (story.summary.isNotEmpty) ...[
                   const SizedBox(height: 12),
                   Text(
@@ -761,7 +839,7 @@ class _StoryCard extends StatelessWidget {
                           Expanded(
                             child: Text(
                               point,
-                              style: theme.textTheme.bodyMedium?.copyWith(
+                              style: theme.textTheme.bodyLarge?.copyWith(
                                 color: _ink,
                                 height: 1.5,
                               ),
@@ -790,7 +868,7 @@ class _StoryCard extends StatelessWidget {
                         Text(
                           note.label.toUpperCase(),
                           style: const TextStyle(
-                            fontSize: 11,
+                            fontSize: 13,
                             fontWeight: FontWeight.w800,
                             letterSpacing: .6,
                             color: _muted,
@@ -799,7 +877,7 @@ class _StoryCard extends StatelessWidget {
                         const SizedBox(height: 4),
                         Text(
                           note.text,
-                          style: theme.textTheme.bodyMedium?.copyWith(
+                          style: theme.textTheme.bodyLarge?.copyWith(
                             color: _ink,
                             height: 1.5,
                           ),
@@ -894,7 +972,7 @@ class _StoryQuickFacts extends StatelessWidget {
                 ),
                 TextSpan(text: row.text),
               ]),
-              style: theme.textTheme.bodyMedium,
+              style: theme.textTheme.bodyLarge,
             ),
           ],
         ],
@@ -1017,7 +1095,7 @@ class _QuizTab extends ConsumerWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             for (final question in questions) ...[
-              _QuizCard(question: question),
+              _ReadingCard(child: _QuizCard(question: question)),
               const SizedBox(height: AppSpacing.md),
             ],
           ],
@@ -1181,7 +1259,10 @@ class _OptionTile extends StatelessWidget {
               Expanded(
                 child: Text(
                   text,
-                  style: const TextStyle(color: _ink, height: 1.4),
+                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                    color: _ink,
+                    height: 1.4,
+                  ),
                 ),
               ),
               if (mark != null)

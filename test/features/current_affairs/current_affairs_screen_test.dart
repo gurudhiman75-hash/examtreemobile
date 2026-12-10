@@ -7,6 +7,7 @@ import 'package:examtree/features/current_affairs/presentation/providers/current
 import 'package:examtree/features/learn/domain/learning_resource.dart';
 import 'package:examtree/features/preferences/domain/question_language.dart';
 import 'package:examtree/features/preferences/presentation/providers/question_language_providers.dart';
+import 'package:examtree/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -111,9 +112,11 @@ void main() {
     required CurrentAffairsFeed feed,
     double textScale = 1,
     List<DayStory>? dayStories,
+    Size size = const Size(390, 844),
+    Locale locale = const Locale('en'),
   }) async {
     tester.view
-      ..physicalSize = const Size(390, 844)
+      ..physicalSize = size
       ..devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
@@ -144,9 +147,12 @@ void main() {
         ],
         child: MaterialApp(
           theme: AppTheme.lightTheme,
+          locale: locale,
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
           home: MediaQuery(
             data: MediaQueryData(
-              size: const Size(390, 844),
+              size: size,
               textScaler: TextScaler.linear(textScale),
               disableAnimations: true,
             ),
@@ -173,6 +179,46 @@ void main() {
     expect(find.text('Second fact'), findsOneWidget);
     expect(find.text('Earlier schemes were smaller.'), findsOneWidget);
     expect(find.text('2 stories'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('reading size scales stories and quizzes, not navigation', (
+    tester,
+  ) async {
+    await pumpScreen(tester, feed: feedWithDay());
+    const summary = 'The government announced a new scheme.';
+    const quizQuestion = 'Which body runs the scheme?';
+
+    double sizeOf(String label) =>
+        tester.widget<Text>(find.text(label)).style!.fontSize!;
+
+    Future<void> chooseSize(String option) async {
+      await tester.tap(find.byKey(const Key('current-affairs-text-size')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(Key('current-affairs-size-$option')));
+      await tester.pumpAndSettle();
+    }
+
+    final originalSummary = sizeOf(summary);
+    final originalTab = sizeOf('Stories');
+
+    await chooseSize('large');
+    expect(sizeOf(summary), closeTo(originalSummary * 1.2, .001));
+    expect(sizeOf('Stories'), originalTab);
+
+    await tester.tap(find.byKey(const Key('current-affairs-tab-quiz')));
+    await tester.pumpAndSettle();
+    final largeQuestion = sizeOf(quizQuestion);
+
+    await chooseSize('extraLarge');
+    expect(sizeOf(quizQuestion), closeTo(largeQuestion * 1.4 / 1.2, .001));
+
+    await tester.tap(find.byKey(const Key('current-affairs-tab-stories')));
+    await tester.pumpAndSettle();
+    expect(sizeOf(summary), closeTo(originalSummary * 1.4, .001));
+
+    await chooseSize('standard');
+    expect(sizeOf(summary), originalSummary);
     expect(tester.takeException(), isNull);
   });
 
@@ -278,11 +324,8 @@ void main() {
     );
     expect(find.text('Earlier briefings and PDFs'), findsOneWidget);
 
-    await tester.scrollUntilVisible(
-      find.byKey(const Key('current-affairs-day-2026-12-02')),
-      -400,
-      scrollable: page,
-    );
+    tester.state<ScrollableState>(page).position.jumpTo(0);
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('current-affairs-day-2026-12-02')));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 50));
@@ -322,10 +365,48 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('centers a readable column on a landscape tablet', (
+    tester,
+  ) async {
+    await pumpScreen(
+      tester,
+      size: const Size(1180, 820),
+      feed: feedWithDay(),
+    );
+
+    final header = tester.getRect(
+      find.byKey(const Key('current-affairs-header')),
+    );
+    expect(header.width, 720);
+    expect(header.center.dx, 590);
+    expect(tester.widget<Text>(find.text('Latest')).style?.fontSize, 13);
+    expect(tester.takeException(), isNull);
+  });
+
+  for (final (locale, tooltip) in const [
+    (Locale('hi'), 'अक्षर का आकार'),
+    (Locale('pa'), 'ਅੱਖਰਾਂ ਦਾ ਆਕਾਰ'),
+  ]) {
+    testWidgets('shows the reading control in ${locale.languageCode}', (
+      tester,
+    ) async {
+      await pumpScreen(tester, feed: feedWithDay(), locale: locale);
+
+      expect(find.byTooltip(tooltip), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+  }
+
   testWidgets('remains usable at 200 percent text scaling', (tester) async {
     await pumpScreen(tester, textScale: 2, feed: feedWithDay());
 
     expect(find.byKey(const Key('current-affairs-header')), findsOneWidget);
+    expect(tester.takeException(), isNull);
+
+    await tester.tap(find.byKey(const Key('current-affairs-text-size')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('current-affairs-size-extraLarge')));
+    await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
 
     await tester.drag(
