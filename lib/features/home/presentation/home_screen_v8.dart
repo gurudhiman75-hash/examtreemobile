@@ -2927,7 +2927,15 @@ class _HomeHeader extends StatelessWidget {
     final hasPhoto = imageUrl != null && imageUrl.isNotEmpty;
     final largeText = MediaQuery.textScalerOf(context).scale(1) > 1.5;
 
-    Widget brand(bool wide) => Row(
+    TextStyle wordmarkStyle(bool wide) =>
+        AppTypography.premiumHeading(theme.textTheme.headlineSmall).copyWith(
+          color: const Color(0xFF0C131F),
+          fontSize: wide ? 28 : 24,
+          fontWeight: FontWeight.w900,
+          letterSpacing: -0.45,
+        );
+
+    Widget brand(bool wide, TextStyle style) => Row(
       mainAxisSize: MainAxisSize.min,
       children: [
         SizedBox(
@@ -2939,13 +2947,9 @@ class _HomeHeader extends StatelessWidget {
         Flexible(
           child: Text(
             'Examtree',
-            style: AppTypography.premiumHeading(theme.textTheme.headlineSmall)
-                .copyWith(
-                  color: const Color(0xFF0C131F),
-                  fontSize: wide ? 28 : 24,
-                  fontWeight: FontWeight.w900,
-                  letterSpacing: -0.45,
-                ),
+            maxLines: 1,
+            softWrap: false,
+            style: style,
           ),
         ),
       ],
@@ -2996,8 +3000,19 @@ class _HomeHeader extends StatelessWidget {
       label: '$greeting, $name. $dateLabel.',
       child: LayoutBuilder(
         builder: (context, constraints) {
-          final wordmark = brand(constraints.maxWidth >= 560);
-          if (largeText || constraints.maxWidth < 352) {
+          final wide = constraints.maxWidth >= 560;
+          final style = wordmarkStyle(wide);
+          final wordmark = brand(wide, style);
+          final label = TextPainter(
+            text: TextSpan(text: 'Examtree', style: style),
+            textDirection: Directionality.of(context),
+            textScaler: MediaQuery.textScalerOf(context),
+            maxLines: 1,
+          )..layout();
+          // Reserve room for the logo, language, search, bell and profile.
+          final requiredWidth = label.width + (wide ? 55 : 47) + 200;
+          label.dispose();
+          if (largeText || constraints.maxWidth < requiredWidth) {
             return Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
