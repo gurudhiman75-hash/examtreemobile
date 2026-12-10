@@ -5,6 +5,7 @@ import 'package:examtree/core/theme/app_theme.dart';
 import 'package:examtree/features/auth/presentation/providers/auth_providers.dart';
 import 'package:examtree/features/companion/domain/daily_companion.dart';
 import 'package:examtree/features/companion/presentation/providers/daily_companion_providers.dart';
+import 'package:examtree/features/content_planning/presentation/mobile_content_planning_providers.dart';
 import 'package:examtree/features/exams/domain/exam_catalog.dart';
 import 'package:examtree/features/exams/presentation/providers/exam_catalog_providers.dart';
 import 'package:examtree/features/exams/presentation/providers/exam_providers.dart';
@@ -98,15 +99,20 @@ void main() {
     required List<Result> results,
     int dueRevisionCount = 0,
     double textScale = 1,
+    Size size = const Size(390, 844),
   }) async {
     tester.view
-      ..physicalSize = const Size(390, 844)
+      ..physicalSize = size
       ..devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
 
     final container = ProviderContainer(
       overrides: [
+        mobileContentPlanProvider('home_learn').overrideWith((ref) async => []),
+        mobileContentPlanProvider('home_current_affairs').overrideWith(
+          (ref) async => [],
+        ),
         authStateChangesProvider.overrideWith(
           (ref) => Stream<User?>.value(null),
         ),
@@ -148,7 +154,7 @@ void main() {
           home: Scaffold(
             body: MediaQuery(
               data: MediaQueryData(
-                size: const Size(390, 844),
+                size: size,
                 textScaler: TextScaler.linear(textScale),
                 disableAnimations: true,
               ),
@@ -220,6 +226,32 @@ void main() {
     expect(find.text('Choose your next test'), findsOneWidget);
     expect(find.text('Browse tests'), findsOneWidget);
     expect(find.text('No tests are published right now.'), findsOneWidget);
+  });
+
+  testWidgets('shows a larger wordmark on tablet without shrinking phone text', (
+    tester,
+  ) async {
+    final wordmark = find.text('Examtree');
+
+    await pumpHome(
+      tester,
+      size: const Size(320, 760),
+      active: const [],
+      available: const [],
+      results: const [],
+    );
+    expect(tester.widget<Text>(wordmark).style?.fontSize, 24);
+    expect(tester.takeException(), isNull);
+
+    await pumpHome(
+      tester,
+      size: const Size(800, 1080),
+      active: const [],
+      available: const [],
+      results: const [],
+    );
+    expect(tester.widget<Text>(wordmark).style?.fontSize, 28);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('home remains usable at 200 percent text scaling', (tester) async {
