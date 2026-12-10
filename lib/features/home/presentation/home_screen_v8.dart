@@ -3091,87 +3091,54 @@ class _HomeHeader extends StatelessWidget {
   }
 }
 
+// Vector paths and colors from the website's /examtree-mark.svg (128 × 112).
+// Keep the same proportions when the Home header changes size.
 class _ExamtreeMarkPainter extends CustomPainter {
   const _ExamtreeMarkPainter();
 
   @override
   void paint(Canvas canvas, Size size) {
-    final navy = Paint()..color = const Color(0xFF15806C);
-    final deep = Paint()..color = const Color(0xFF0F6A59);
-    final gold = Paint()..color = const Color(0xFFF4A21B);
+    const sourceSize = Size(128, 112);
+    final fitted = applyBoxFit(BoxFit.contain, sourceSize, size).destination;
+    canvas.save();
+    canvas.translate(
+      (size.width - fitted.width) / 2,
+      (size.height - fitted.height) / 2,
+    );
+    canvas.scale(
+      fitted.width / sourceSize.width,
+      fitted.height / sourceSize.height,
+    );
 
-    final left = Path()
-      ..moveTo(size.width * .08, size.height * .18)
-      ..quadraticBezierTo(
-        size.width * .30,
-        size.height * .22,
-        size.width * .48,
-        size.height * .38,
-      )
-      ..lineTo(size.width * .48, size.height * .92)
-      ..quadraticBezierTo(
-        size.width * .28,
-        size.height * .73,
-        size.width * .08,
-        size.height * .70,
-      )
+    final book = Path()
+      ..moveTo(5, 34)
+      ..quadraticBezierTo(5, 32, 8, 33)
+      ..cubicTo(29, 37, 49, 44, 57, 56)
+      ..quadraticBezierTo(62, 64, 62, 77)
+      ..lineTo(62, 107)
+      ..cubicTo(48, 94, 33, 93, 19, 88)
+      ..quadraticBezierTo(12, 85, 10, 76)
+      ..close()
+      ..moveTo(123, 34)
+      ..quadraticBezierTo(123, 32, 120, 33)
+      ..cubicTo(99, 37, 79, 44, 71, 56)
+      ..quadraticBezierTo(66, 64, 66, 77)
+      ..lineTo(66, 107)
+      ..cubicTo(80, 94, 95, 93, 109, 88)
+      ..quadraticBezierTo(116, 85, 118, 76)
       ..close();
-    canvas.drawPath(left, navy);
+    canvas.drawPath(book, Paint()..color = const Color(0xFF183454));
 
-    final right = Path()
-      ..moveTo(size.width * .92, size.height * .18)
-      ..quadraticBezierTo(
-        size.width * .70,
-        size.height * .22,
-        size.width * .52,
-        size.height * .38,
-      )
-      ..lineTo(size.width * .52, size.height * .92)
-      ..quadraticBezierTo(
-        size.width * .72,
-        size.height * .73,
-        size.width * .92,
-        size.height * .70,
-      )
+    final spark = Path()
+      ..moveTo(64, 4)
+      ..cubicTo(69, 16, 73, 20, 83, 25)
+      ..cubicTo(73, 30, 69, 34, 64, 46)
+      ..cubicTo(59, 34, 55, 30, 45, 25)
+      ..cubicTo(55, 20, 59, 16, 64, 4)
       ..close();
-    canvas.drawPath(right, deep);
+    canvas.drawPath(spark, Paint()..color = const Color(0xFFFFBA0A));
 
-    final flame = Path()
-      ..moveTo(size.width * .50, size.height * .12)
-      ..cubicTo(
-        size.width * .62,
-        size.height * .04,
-        size.width * .72,
-        size.height * .17,
-        size.width * .67,
-        size.height * .31,
-      )
-      ..cubicTo(
-        size.width * .63,
-        size.height * .43,
-        size.width * .55,
-        size.height * .48,
-        size.width * .50,
-        size.height * .55,
-      )
-      ..cubicTo(
-        size.width * .45,
-        size.height * .48,
-        size.width * .37,
-        size.height * .43,
-        size.width * .33,
-        size.height * .31,
-      )
-      ..cubicTo(
-        size.width * .28,
-        size.height * .17,
-        size.width * .38,
-        size.height * .04,
-        size.width * .50,
-        size.height * .12,
-      )
-      ..close();
-    canvas.drawPath(flame, gold);
+    canvas.restore();
   }
 
   @override
