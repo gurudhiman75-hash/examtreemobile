@@ -262,11 +262,8 @@ void main() {
     );
     expect(find.text('Earlier briefings and PDFs'), findsOneWidget);
 
-    await tester.scrollUntilVisible(
-      find.byKey(const Key('current-affairs-day-2026-12-02')),
-      -400,
-      scrollable: page,
-    );
+    tester.state<ScrollableState>(page).position.jumpTo(0);
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('current-affairs-day-2026-12-02')));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 50));

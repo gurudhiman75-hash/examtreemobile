@@ -5,6 +5,7 @@ import 'package:examtree/core/theme/app_theme.dart';
 import 'package:examtree/features/auth/presentation/providers/auth_providers.dart';
 import 'package:examtree/features/companion/domain/daily_companion.dart';
 import 'package:examtree/features/companion/presentation/providers/daily_companion_providers.dart';
+import 'package:examtree/features/content_planning/presentation/mobile_content_planning_providers.dart';
 import 'package:examtree/features/exams/domain/exam_catalog.dart';
 import 'package:examtree/features/exams/presentation/providers/exam_catalog_providers.dart';
 import 'package:examtree/features/exams/presentation/providers/exam_providers.dart';
@@ -108,6 +109,10 @@ void main() {
 
     final container = ProviderContainer(
       overrides: [
+        mobileContentPlanProvider('home_learn').overrideWith((ref) async => []),
+        mobileContentPlanProvider('home_current_affairs').overrideWith(
+          (ref) async => [],
+        ),
         authStateChangesProvider.overrideWith(
           (ref) => Stream<User?>.value(null),
         ),
