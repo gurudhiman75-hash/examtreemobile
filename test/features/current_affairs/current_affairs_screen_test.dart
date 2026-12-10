@@ -5,6 +5,7 @@ import 'package:examtree/features/current_affairs/presentation/providers/current
 import 'package:examtree/features/learn/domain/learning_resource.dart';
 import 'package:examtree/features/preferences/domain/question_language.dart';
 import 'package:examtree/features/preferences/presentation/providers/question_language_providers.dart';
+import 'package:examtree/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -108,9 +109,11 @@ void main() {
     WidgetTester tester, {
     required CurrentAffairsFeed feed,
     double textScale = 1,
+    Size size = const Size(390, 844),
+    Locale locale = const Locale('en'),
   }) async {
     tester.view
-      ..physicalSize = const Size(390, 844)
+      ..physicalSize = size
       ..devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
@@ -139,9 +142,12 @@ void main() {
         ],
         child: MaterialApp(
           theme: AppTheme.lightTheme,
+          locale: locale,
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
           home: MediaQuery(
             data: MediaQueryData(
-              size: const Size(390, 844),
+              size: size,
               textScaler: TextScaler.linear(textScale),
               disableAnimations: true,
             ),
@@ -299,6 +305,38 @@ void main() {
     expect(find.text('No current affairs are published yet.'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets('centers a readable column on a landscape tablet', (
+    tester,
+  ) async {
+    await pumpScreen(
+      tester,
+      size: const Size(1180, 820),
+      feed: feedWithDay(),
+    );
+
+    final header = tester.getRect(
+      find.byKey(const Key('current-affairs-header')),
+    );
+    expect(header.width, 720);
+    expect(header.center.dx, 590);
+    expect(tester.widget<Text>(find.text('Latest')).style?.fontSize, 13);
+    expect(tester.takeException(), isNull);
+  });
+
+  for (final (locale, tooltip) in const [
+    (Locale('hi'), 'अक्षर का आकार'),
+    (Locale('pa'), 'ਅੱਖਰਾਂ ਦਾ ਆਕਾਰ'),
+  ]) {
+    testWidgets('shows the reading control in ${locale.languageCode}', (
+      tester,
+    ) async {
+      await pumpScreen(tester, feed: feedWithDay(), locale: locale);
+
+      expect(find.byTooltip(tooltip), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+  }
 
   testWidgets('remains usable at 200 percent text scaling', (tester) async {
     await pumpScreen(tester, textScale: 2, feed: feedWithDay());

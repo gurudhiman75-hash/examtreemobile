@@ -2059,9 +2059,13 @@ class _ExamCategoriesGrid extends StatelessWidget {
         })
         .toList(growable: false);
 
+    final scaler = MediaQuery.textScalerOf(context);
+    final textGrowth = (scaler.scale(52) - 52)
+        .clamp(0.0, double.infinity)
+        .toDouble();
     if (layout.trim().toLowerCase() == 'horizontal') {
       return SizedBox(
-        height: 126,
+        height: 126.0 + textGrowth,
         child: ListView.separated(
           scrollDirection: Axis.horizontal,
           physics: const BouncingScrollPhysics(),
@@ -2089,6 +2093,8 @@ class _ExamCategoriesGrid extends StatelessWidget {
         final width =
             (constraints.maxWidth - gap * (effectiveColumns - 1)) /
             effectiveColumns;
+        final wide = constraints.maxWidth >= 560;
+        final minTileHeight = (wide ? 125.0 : 106.0) + textGrowth;
         return Wrap(
           spacing: gap,
           runSpacing: gap,
@@ -2096,13 +2102,12 @@ class _ExamCategoriesGrid extends StatelessWidget {
               .map(
                 (item) => SizedBox(
                   width: width,
-                  child: AspectRatio(
-                    aspectRatio: 1,
-                    child: _ExamCategoryTile(
-                      item: item,
-                      onTap: () => onOpen(item.routeFamily),
-                      showDetails: effectiveColumns <= 2,
-                    ),
+                  height: width.clamp(minTileHeight, double.infinity).toDouble(),
+                  child: _ExamCategoryTile(
+                    item: item,
+                    onTap: () => onOpen(item.routeFamily),
+                    showDetails: effectiveColumns <= 2,
+                    markSize: wide ? 54 : 40,
                   ),
                 ),
               )
@@ -2136,11 +2141,13 @@ class _ExamCategoryTile extends StatelessWidget {
     required this.item,
     required this.onTap,
     required this.showDetails,
+    this.markSize = 40,
   });
 
   final _ExamCategoryPresentation item;
   final VoidCallback onTap;
   final bool showDetails;
+  final double markSize;
 
   @override
   Widget build(BuildContext context) {
@@ -2150,35 +2157,35 @@ class _ExamCategoryTile extends StatelessWidget {
     final visual = embeddedBytes != null
         ? Image.memory(
             embeddedBytes,
-            width: 46,
-            height: 46,
+            width: markSize,
+            height: markSize,
             fit: BoxFit.contain,
             gaplessPlayback: true,
             errorBuilder: (_, __, ___) =>
-                Icon(item.icon, color: item.foreground, size: 36),
+                Icon(item.icon, color: item.foreground, size: markSize * .8),
           )
         : item.imageUrl.trim().isNotEmpty
         ? ClipRRect(
             borderRadius: BorderRadius.circular(10),
             child: Image.network(
               item.imageUrl,
-              width: 40,
-              height: 40,
+              width: markSize,
+              height: markSize,
               fit: BoxFit.cover,
               errorBuilder: (_, __, ___) =>
-                  Icon(item.icon, color: item.foreground, size: 30),
+                  Icon(item.icon, color: item.foreground, size: markSize * .8),
             ),
           )
         : item.iconUrl.trim().isNotEmpty
         ? Image.network(
             item.iconUrl,
-            width: 42,
-            height: 42,
+            width: markSize,
+            height: markSize,
             fit: BoxFit.contain,
             errorBuilder: (_, __, ___) =>
-                Icon(item.icon, color: item.foreground, size: 36),
+                Icon(item.icon, color: item.foreground, size: markSize * .8),
           )
-        : Icon(item.icon, color: item.foreground, size: 36);
+        : Icon(item.icon, color: item.foreground, size: markSize * .8);
 
     return DecoratedBox(
       decoration: BoxDecoration(
@@ -2221,31 +2228,23 @@ class _ExamCategoryTile extends StatelessWidget {
                       overflow: TextOverflow.ellipsis,
                       style: theme.textTheme.labelSmall?.copyWith(
                         color: item.foreground,
-                        fontSize: 8,
+                        fontSize: 12,
                         fontWeight: FontWeight.w900,
                       ),
                     ),
                   ),
-                SizedBox(
-                  width: 40,
-                  height: 40,
-                  child: FittedBox(fit: BoxFit.contain, child: visual),
-                ),
+                visual,
                 const SizedBox(height: 4),
-                FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Text(
-                    item.label,
-                    textAlign: TextAlign.center,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: theme.textTheme.labelSmall?.copyWith(
-                      color: const Color(0xFF10264A),
-                      fontWeight: FontWeight.w900,
-                      fontSize: 10,
-                      height: 1,
-                      letterSpacing: -.05,
-                    ),
+                Text(
+                  item.label,
+                  textAlign: TextAlign.center,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.labelMedium?.copyWith(
+                    color: const Color(0xFF10264A),
+                    fontWeight: FontWeight.w800,
+                    fontSize: markSize > 40 ? 14 : 12,
+                    height: 1.15,
                   ),
                 ),
                 if (showDetails && item.subtitle.trim().isNotEmpty) ...[
@@ -2257,7 +2256,7 @@ class _ExamCategoryTile extends StatelessWidget {
                     overflow: TextOverflow.ellipsis,
                     style: theme.textTheme.labelSmall?.copyWith(
                       color: const Color(0xFF718096),
-                      fontSize: 9,
+                      fontSize: 12,
                     ),
                   ),
                 ],
@@ -2928,32 +2927,25 @@ class _HomeHeader extends StatelessWidget {
     final hasPhoto = imageUrl != null && imageUrl.isNotEmpty;
     final largeText = MediaQuery.textScalerOf(context).scale(1) > 1.5;
 
-    final brand = Row(
+    Widget brand(bool wide) => Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        const SizedBox(
-          width: 38,
-          height: 40,
-          child: CustomPaint(painter: _ExamtreeMarkPainter()),
+        SizedBox(
+          width: wide ? 46 : 38,
+          height: wide ? 48 : 40,
+          child: const CustomPaint(painter: _ExamtreeMarkPainter()),
         ),
         const SizedBox(width: 9),
         Flexible(
-          // Shrinks the wordmark on narrow phones instead of cutting it off
-          // now that the header also holds the language switch.
-          child: FittedBox(
-            fit: BoxFit.scaleDown,
-            alignment: Alignment.centerLeft,
-            child: Text(
-              'Examtree',
-              maxLines: 1,
-              softWrap: false,
-              style: AppTypography.premiumHeading(theme.textTheme.headlineSmall)
-                  .copyWith(
-                    color: const Color(0xFF0C131F),
-                    fontWeight: FontWeight.w900,
-                    letterSpacing: -0.45,
-                  ),
-            ),
+          child: Text(
+            'Examtree',
+            style: AppTypography.premiumHeading(theme.textTheme.headlineSmall)
+                .copyWith(
+                  color: const Color(0xFF0C131F),
+                  fontSize: wide ? 28 : 24,
+                  fontWeight: FontWeight.w900,
+                  letterSpacing: -0.45,
+                ),
           ),
         ),
       ],
@@ -3002,21 +2994,22 @@ class _HomeHeader extends StatelessWidget {
     return Semantics(
       container: true,
       label: '$greeting, $name. $dateLabel.',
-      child: largeText
-          ? Column(
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final wordmark = brand(constraints.maxWidth >= 560);
+          if (largeText || constraints.maxWidth < 352) {
+            return Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Align(alignment: Alignment.centerLeft, child: brand),
+                Align(alignment: Alignment.centerLeft, child: wordmark),
                 const SizedBox(height: 6),
                 Align(alignment: Alignment.centerRight, child: actions),
               ],
-            )
-          : Row(
-              children: [
-                Expanded(child: brand),
-                actions,
-              ],
-            ),
+            );
+          }
+          return Row(children: [Expanded(child: wordmark), actions]);
+        },
+      ),
     );
   }
 }

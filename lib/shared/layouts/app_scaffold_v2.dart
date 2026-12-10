@@ -153,6 +153,16 @@ class _AppScaffoldState extends ConsumerState<AppScaffold> {
             children: [
               NavigationRail(
                 extended: _railExtended,
+                selectedLabelTextStyle: const TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w800,
+                  color: Color(0xFF0B3A6F),
+                ),
+                unselectedLabelTextStyle: const TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w600,
+                  color: Color(0xFF526277),
+                ),
                 selectedIndex: currentIndex,
                 onDestinationSelected: _goBranch,
                 leading: Padding(
@@ -458,7 +468,7 @@ class _AppScaffoldState extends ConsumerState<AppScaffold> {
                 top: false,
                 child: NavigationBarTheme(
                   data: NavigationBarThemeData(
-                    height: 68,
+                    height: 72,
                     backgroundColor: Colors.white,
                     indicatorColor: const Color(0xFFFFF0C2),
                     elevation: 0,
@@ -478,8 +488,8 @@ class _AppScaffoldState extends ConsumerState<AppScaffold> {
                       return TextStyle(
                         color: selected
                             ? const Color(0xFF0B3A6F)
-                            : const Color(0xFF7B8796),
-                        fontSize: 10.5,
+                            : const Color(0xFF526277),
+                        fontSize: 12,
                         fontWeight: selected
                             ? FontWeight.w800
                             : FontWeight.w600,
