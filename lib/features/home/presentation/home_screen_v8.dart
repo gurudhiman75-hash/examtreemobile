@@ -1513,13 +1513,15 @@ class _HomePromoFallback extends StatelessWidget {
                         color: Color(0xFF15806C),
                       ),
                       SizedBox(width: 6),
-                      Text(
-                        'EXAMTREE',
-                        style: TextStyle(
-                          color: Color(0xFF15806C),
-                          fontSize: 11,
-                          fontWeight: FontWeight.w900,
-                          letterSpacing: .9,
+                      Flexible(
+                        child: Text(
+                          'EXAMTREE',
+                          style: TextStyle(
+                            color: Color(0xFF15806C),
+                            fontSize: 11,
+                            fontWeight: FontWeight.w900,
+                            letterSpacing: .9,
+                          ),
                         ),
                       ),
                     ],
@@ -2617,11 +2619,13 @@ class _ContinueLearningCard extends StatelessWidget {
               const SizedBox(height: 7),
               Row(
                 children: [
-                  Text(
-                    action.actionLabel,
-                    style: theme.textTheme.labelSmall?.copyWith(
-                      color: const Color(0xFF0B3A6F),
-                      fontWeight: FontWeight.w900,
+                  Flexible(
+                    child: Text(
+                      action.actionLabel,
+                      style: theme.textTheme.labelSmall?.copyWith(
+                        color: const Color(0xFF0B3A6F),
+                        fontWeight: FontWeight.w900,
+                      ),
                     ),
                   ),
                   const SizedBox(width: 4),
@@ -4100,31 +4104,55 @@ class _EmptyRecommendations extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final message = Text(
+      catalogueEmpty
+          ? (emptyText ?? context.l10n.homeNoTests)
+          : context.l10n.homeCaughtUp,
+    );
+    final browse = TextButton(
+      onPressed: onBrowse,
+      child: Text(context.l10n.homeBrowse),
+    );
+    final icon = Container(
+      width: 48,
+      height: 48,
+      decoration: BoxDecoration(
+        color: AppColors.skyContainer,
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: const Icon(
+        Icons.explore_rounded,
+        color: AppColors.onSkyContainer,
+      ),
+    );
     return _SurfaceCard(
-      child: Row(
-        children: [
-          Container(
-            width: 48,
-            height: 48,
-            decoration: BoxDecoration(
-              color: AppColors.skyContainer,
-              borderRadius: BorderRadius.circular(16),
-            ),
-            child: const Icon(
-              Icons.explore_rounded,
-              color: AppColors.onSkyContainer,
-            ),
-          ),
-          const SizedBox(width: AppSpacing.md),
-          Expanded(
-            child: Text(
-              catalogueEmpty
-                  ? (emptyText ?? context.l10n.homeNoTests)
-                  : context.l10n.homeCaughtUp,
-            ),
-          ),
-          TextButton(onPressed: onBrowse, child: Text(context.l10n.homeBrowse)),
-        ],
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          if (MediaQuery.textScalerOf(context).scale(14) > 20 ||
+              constraints.maxWidth < 230) {
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    icon,
+                    const SizedBox(width: AppSpacing.md),
+                    Expanded(child: message),
+                  ],
+                ),
+                browse,
+              ],
+            );
+          }
+          return Row(
+            children: [
+              icon,
+              const SizedBox(width: AppSpacing.md),
+              Expanded(child: message),
+              browse,
+            ],
+          );
+        },
       ),
     );
   }

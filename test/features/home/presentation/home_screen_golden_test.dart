@@ -175,7 +175,7 @@ void main() {
     );
   }
 
-  Result result() {
+  Result result({DateTime? completedAt}) {
     return Result(
       id: 'result-1',
       attemptId: 'attempt-1',
@@ -187,7 +187,7 @@ void main() {
       correctCount: 76,
       incorrectCount: 14,
       skippedCount: 10,
-      calculatedAt: fixedNow.subtract(const Duration(hours: 4)),
+      calculatedAt: completedAt ?? fixedNow.subtract(const Duration(hours: 4)),
       testName: 'SSC CGL diagnostic mock',
       category: 'SSC',
       percentageScore: 76,
@@ -395,7 +395,7 @@ void main() {
         tester,
         active: const [],
         available: const [],
-        results: [result()],
+        results: [result(completedAt: fixedNow.subtract(const Duration(days: 2)))],
         analyticsValue: analytics(),
         showStudyDashboard: true,
       );

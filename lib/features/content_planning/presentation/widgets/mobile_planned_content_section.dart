@@ -133,6 +133,7 @@ class MobilePlannedContentSection extends ConsumerWidget {
                 padding: const EdgeInsets.only(bottom: 8),
                 child: _CompactPlannedRow(
                   title: item.displayLabel,
+                  badge: item.badgeText.trim(),
                   subtitle: _typeLabel(item.entityType),
                   icon: _iconFor(item.entityType),
                   onTap: () => _open(context, ref, item),
@@ -248,12 +249,14 @@ class MobilePlannedContentSection extends ConsumerWidget {
 class _CompactPlannedRow extends StatelessWidget {
   const _CompactPlannedRow({
     required this.title,
+    required this.badge,
     required this.subtitle,
     required this.icon,
     required this.onTap,
   });
 
   final String title;
+  final String badge;
   final String subtitle;
   final IconData icon;
   final VoidCallback onTap;
@@ -289,6 +292,14 @@ class _CompactPlannedRow extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
+                    if (badge.isNotEmpty)
+                      Text(
+                        badge,
+                        style: theme.textTheme.labelSmall?.copyWith(
+                          color: const Color(0xFF8A5A00),
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
                     Text(
                       title,
                       style: theme.textTheme.titleSmall?.copyWith(
