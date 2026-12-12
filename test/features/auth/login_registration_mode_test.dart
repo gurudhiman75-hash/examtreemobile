@@ -8,9 +8,7 @@ void main() {
     tester,
   ) async {
     await tester.pumpWidget(
-      const ProviderScope(
-        child: MaterialApp(home: LoginScreen()),
-      ),
+      const ProviderScope(child: MaterialApp(home: LoginScreen())),
     );
 
     expect(find.text('Login with Mobile Number'), findsOneWidget);
@@ -20,6 +18,7 @@ void main() {
 
     final createAccount = find.text('New to ExamTree? Create account');
     await tester.ensureVisible(createAccount);
+    await tester.pump();
     await tester.tap(createAccount);
     await tester.pumpAndSettle();
 
@@ -31,6 +30,7 @@ void main() {
 
     final signIn = find.text('Already have an account? Sign in');
     await tester.ensureVisible(signIn);
+    await tester.pump();
     await tester.tap(signIn);
     await tester.pumpAndSettle();
 

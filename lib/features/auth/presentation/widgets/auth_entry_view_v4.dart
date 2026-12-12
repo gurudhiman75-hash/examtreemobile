@@ -5,6 +5,9 @@ import 'package:flutter/services.dart';
 
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../l10n/l10n.dart';
+import '../../../preferences/presentation/app_language_picker.dart';
+import '../../../promotions/domain/promotion_campaign.dart';
+import 'login_feature_carousel.dart';
 
 class AuthEntryView extends StatefulWidget {
   const AuthEntryView({
@@ -31,7 +34,8 @@ class AuthEntryView extends StatefulWidget {
     required this.onTogglePassword,
     required this.onForgotPassword,
     required this.onToggleMode,
-    this.promotionalContent,
+    this.campaigns = const <PromotionCampaign>[],
+    this.autoAdvanceCarousel = true,
     super.key,
   });
 
@@ -58,7 +62,10 @@ class AuthEntryView extends StatefulWidget {
   final VoidCallback onTogglePassword;
   final VoidCallback onForgotPassword;
   final VoidCallback onToggleMode;
-  final Widget? promotionalContent;
+
+  /// Admin-managed login campaigns shown after the built-in feature slides.
+  final List<PromotionCampaign> campaigns;
+  final bool autoAdvanceCarousel;
 
   @override
   State<AuthEntryView> createState() => _AuthEntryViewState();
@@ -82,188 +89,253 @@ class _AuthEntryViewState extends State<AuthEntryView> {
 
     return Scaffold(
       backgroundColor: Colors.white,
-      body: SafeArea(
-        child: LayoutBuilder(
-          builder: (context, constraints) {
-            return SingleChildScrollView(
-              padding: const EdgeInsets.fromLTRB(12, 8, 12, 24),
-              child: Center(
-                child: ConstrainedBox(
-                  constraints: BoxConstraints(
-                    maxWidth: 520,
-                    minHeight: constraints.maxHeight - 32,
+      body: AnnotatedRegion<SystemUiOverlayStyle>(
+        value: SystemUiOverlayStyle.light,
+        child: CustomScrollView(
+          key: const Key('auth-scroll'),
+          slivers: [
+            SliverToBoxAdapter(
+              child: _LoginStage(
+                campaigns: widget.campaigns,
+                autoAdvance: widget.autoAdvanceCarousel,
+              ),
+            ),
+            SliverToBoxAdapter(
+              child: ColoredBox(
+                color: const Color(0xFF0B5D96),
+                child: DecoratedBox(
+                  decoration: const BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.vertical(
+                      top: Radius.circular(28),
+                    ),
                   ),
-                  child: AutofillGroup(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        const _BrandHeader(),
-                        if (widget.promotionalContent != null) ...[
-                          const SizedBox(height: 10),
-                          widget.promotionalContent!,
-                        ],
-                        const SizedBox(height: 14),
-                        if (widget.isLoading &&
-                            widget.loadingMessage != null) ...[
-                          _LoadingStage(message: widget.loadingMessage!),
-                          const SizedBox(height: 10),
-                        ],
-                        if (!widget.registering) ...[
-                          if (widget.phoneCodeSent)
-                            _OtpVerificationCard(
-                              isLoading: widget.isLoading,
-                              phoneNumber: widget.phoneNumber ?? '',
-                              otpController: widget.otpController,
-                              onVerify: widget.onVerifyPhoneCode,
-                              onResend: widget.onResendPhoneCode,
-                              onChangePhone: widget.onChangePhone,
-                            )
-                          else ...[
-                            _MobileLoginCard(
-                              isLoading: widget.isLoading,
-                              phoneController: widget.phoneController,
-                              onContinue: widget.onPhoneContinue,
-                            ),
-                            const SizedBox(height: 10),
-                            const _DividerLabel(label: 'or continue with'),
-                            const SizedBox(height: 10),
-                            _CompactAlternativeRow(
-                              showApple: widget.showApple,
-                              isLoading: widget.isLoading,
-                              onGoogle: widget.onGoogle,
-                              onEmail: () {
-                                setState(
-                                  () => _emailExpanded = !_emailExpanded,
-                                );
-                              },
-                              onApple: widget.onApple,
-                            ),
-                            if (_emailExpanded) ...[
-                              const SizedBox(height: 12),
-                              _EmailPanel(
-                                registering: false,
-                                isLoading: widget.isLoading,
-                                obscurePassword: widget.obscurePassword,
-                                nameController: widget.nameController,
-                                emailController: widget.emailController,
-                                passwordController: widget.passwordController,
-                                confirmPasswordController:
-                                    widget.confirmPasswordController,
-                                onSubmit: widget.onSubmit,
-                                onTogglePassword: widget.onTogglePassword,
-                                onForgotPassword: widget.onForgotPassword,
-                              ),
-                            ],
-                          ],
-                        ] else ...[
-                          Text(
-                            context.l10n.authCreateYourExamtreeAccount,
-                            style: theme.textTheme.headlineSmall?.copyWith(
-                              color: const Color(0xFF0B2343),
-                              fontWeight: FontWeight.w900,
-                              letterSpacing: -.45,
-                            ),
-                          ),
-                          const SizedBox(height: 4),
-                          Text(
-                            context.l10n.authSetUpYourAccountAnd,
-                            style: theme.textTheme.bodyMedium?.copyWith(
-                              color: const Color(0xFF6C788B),
-                              height: 1.35,
-                            ),
-                          ),
-                          const SizedBox(height: 14),
-                          _EmailPanel(
-                            registering: true,
-                            isLoading: widget.isLoading,
-                            obscurePassword: widget.obscurePassword,
-                            nameController: widget.nameController,
-                            emailController: widget.emailController,
-                            passwordController: widget.passwordController,
-                            confirmPasswordController:
-                                widget.confirmPasswordController,
-                            onSubmit: widget.onSubmit,
-                            onTogglePassword: widget.onTogglePassword,
-                            onForgotPassword: widget.onForgotPassword,
-                          ),
-                        ],
-                        const SizedBox(height: 10),
-                        TextButton(
-                          key: const Key('auth-toggle-mode'),
-                          onPressed: widget.isLoading
-                              ? null
-                              : widget.onToggleMode,
-                          style: TextButton.styleFrom(
-                            foregroundColor: const Color(0xFFB2770D),
-                            textStyle:
-                                const TextStyle(fontWeight: FontWeight.w800),
-                          ),
-                          child: Text(
-                            widget.registering
-                                ? 'Already have an account? Sign in'
-                                : 'New to ExamTree? Create account',
-                            textAlign: TextAlign.center,
-                          ),
-                        ),
-                        const SizedBox(height: 4),
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Icon(
-                              Icons.lock_outline_rounded,
-                              size: 13,
-                              color: scheme.onSurfaceVariant,
-                            ),
-                            const SizedBox(width: 4),
-                            Flexible(
-                              child: Text(
-                                context.l10n.authSecureSignInYourProgress,
-                                textAlign: TextAlign.center,
-                                style: theme.textTheme.labelSmall?.copyWith(
-                                  color: scheme.onSurfaceVariant,
+                  child: Center(
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 520),
+                      child: Padding(
+                        padding: const EdgeInsets.fromLTRB(20, 22, 20, 24),
+                        child: AutofillGroup(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              if (widget.isLoading &&
+                                  widget.loadingMessage != null) ...[
+                                _LoadingStage(message: widget.loadingMessage!),
+                                const SizedBox(height: 10),
+                              ],
+                              if (!widget.registering) ...[
+                                if (widget.phoneCodeSent)
+                                  _OtpVerificationCard(
+                                    isLoading: widget.isLoading,
+                                    phoneNumber: widget.phoneNumber ?? '',
+                                    otpController: widget.otpController,
+                                    onVerify: widget.onVerifyPhoneCode,
+                                    onResend: widget.onResendPhoneCode,
+                                    onChangePhone: widget.onChangePhone,
+                                  )
+                                else ...[
+                                  _MobileLoginCard(
+                                    isLoading: widget.isLoading,
+                                    phoneController: widget.phoneController,
+                                    onContinue: widget.onPhoneContinue,
+                                  ),
+                                  const SizedBox(height: 10),
+                                  const _DividerLabel(
+                                    label: 'or continue with',
+                                  ),
+                                  const SizedBox(height: 10),
+                                  _CompactAlternativeRow(
+                                    showApple: widget.showApple,
+                                    isLoading: widget.isLoading,
+                                    onGoogle: widget.onGoogle,
+                                    onEmail: () {
+                                      setState(
+                                        () => _emailExpanded = !_emailExpanded,
+                                      );
+                                    },
+                                    onApple: widget.onApple,
+                                  ),
+                                  if (_emailExpanded) ...[
+                                    const SizedBox(height: 12),
+                                    _EmailPanel(
+                                      registering: false,
+                                      isLoading: widget.isLoading,
+                                      obscurePassword: widget.obscurePassword,
+                                      nameController: widget.nameController,
+                                      emailController: widget.emailController,
+                                      passwordController:
+                                          widget.passwordController,
+                                      confirmPasswordController:
+                                          widget.confirmPasswordController,
+                                      onSubmit: widget.onSubmit,
+                                      onTogglePassword: widget.onTogglePassword,
+                                      onForgotPassword: widget.onForgotPassword,
+                                    ),
+                                  ],
+                                ],
+                              ] else ...[
+                                Text(
+                                  context.l10n.authCreateYourExamtreeAccount,
+                                  style: theme.textTheme.headlineSmall
+                                      ?.copyWith(
+                                        color: const Color(0xFF0B2343),
+                                        fontWeight: FontWeight.w900,
+                                        letterSpacing: -.45,
+                                      ),
+                                ),
+                                const SizedBox(height: 4),
+                                Text(
+                                  context.l10n.authSetUpYourAccountAnd,
+                                  style: theme.textTheme.bodyMedium?.copyWith(
+                                    color: const Color(0xFF6C788B),
+                                    height: 1.35,
+                                  ),
+                                ),
+                                const SizedBox(height: 14),
+                                _EmailPanel(
+                                  registering: true,
+                                  isLoading: widget.isLoading,
+                                  obscurePassword: widget.obscurePassword,
+                                  nameController: widget.nameController,
+                                  emailController: widget.emailController,
+                                  passwordController: widget.passwordController,
+                                  confirmPasswordController:
+                                      widget.confirmPasswordController,
+                                  onSubmit: widget.onSubmit,
+                                  onTogglePassword: widget.onTogglePassword,
+                                  onForgotPassword: widget.onForgotPassword,
+                                ),
+                              ],
+                              const SizedBox(height: 10),
+                              TextButton(
+                                key: const Key('auth-toggle-mode'),
+                                onPressed: widget.isLoading
+                                    ? null
+                                    : widget.onToggleMode,
+                                style: TextButton.styleFrom(
+                                  foregroundColor: const Color(0xFFB2770D),
+                                  textStyle: const TextStyle(
+                                    fontWeight: FontWeight.w800,
+                                  ),
+                                ),
+                                child: Text(
+                                  widget.registering
+                                      ? 'Already have an account? Sign in'
+                                      : 'New to ExamTree? Create account',
+                                  textAlign: TextAlign.center,
                                 ),
                               ),
-                            ),
-                          ],
+                              const SizedBox(height: 4),
+                              Row(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  Icon(
+                                    Icons.lock_outline_rounded,
+                                    size: 13,
+                                    color: scheme.onSurfaceVariant,
+                                  ),
+                                  const SizedBox(width: 4),
+                                  Flexible(
+                                    child: Text(
+                                      context.l10n.authSecureSignInYourProgress,
+                                      textAlign: TextAlign.center,
+                                      style: theme.textTheme.labelSmall
+                                          ?.copyWith(
+                                            color: scheme.onSurfaceVariant,
+                                          ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ],
+                          ),
                         ),
-                      ],
+                      ),
                     ),
                   ),
                 ),
               ),
-            );
-          },
+            ),
+            const SliverFillRemaining(
+              hasScrollBody: false,
+              child: ColoredBox(color: Colors.white),
+            ),
+          ],
         ),
       ),
     );
   }
 }
 
-class _BrandHeader extends StatelessWidget {
-  const _BrandHeader();
+class _LoginStage extends StatelessWidget {
+  const _LoginStage({required this.campaigns, required this.autoAdvance});
+
+  final List<PromotionCampaign> campaigns;
+  final bool autoAdvance;
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Row(
-      children: [
-        const SizedBox(
-          width: 36,
-          height: 36,
-          child: CustomPaint(painter: _ExamtreeMarkPainter()),
+    return DecoratedBox(
+      decoration: const BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment(-.4, -1),
+          end: Alignment(.4, 1),
+          colors: [Color(0xFF031B3A), Color(0xFF063A70), Color(0xFF0B5D96)],
+          stops: [0, .58, 1],
         ),
-        const SizedBox(width: 8),
-        Expanded(
-          child: Text(
-            'ExamTree',
-            style: theme.textTheme.titleLarge?.copyWith(
-              color: const Color(0xFF0B2343),
-              fontWeight: FontWeight.w900,
-              letterSpacing: -.45,
+      ),
+      child: SafeArea(
+        bottom: false,
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 520),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 4, 8, 0),
+                  child: Row(
+                    children: [
+                      Container(
+                        width: 34,
+                        height: 34,
+                        padding: const EdgeInsets.all(4),
+                        decoration: BoxDecoration(
+                          color: Colors.white,
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        child: const CustomPaint(
+                          painter: _ExamtreeMarkPainter(),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      const Expanded(
+                        child: Text(
+                          'ExamTree',
+                          style: TextStyle(
+                            color: Colors.white,
+                            fontSize: 22,
+                            fontWeight: FontWeight.w800,
+                            letterSpacing: -.3,
+                          ),
+                        ),
+                      ),
+                      const AppLanguageButton(onDark: true),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 8),
+                LoginFeatureCarousel(
+                  campaigns: campaigns,
+                  autoAdvance: autoAdvance,
+                ),
+                const SizedBox(height: 40),
+              ],
             ),
           ),
         ),
-      ],
+      ),
     );
   }
 }
@@ -283,121 +355,103 @@ class _MobileLoginCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
 
-    return Container(
-      padding: const EdgeInsets.fromLTRB(14, 13, 14, 14),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: const Color(0xFFE2E7EF)),
-        boxShadow: [
-          BoxShadow(
-            color: const Color(0xFF10284D).withValues(alpha: .08),
-            blurRadius: 18,
-            offset: const Offset(0, 7),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(
+          context.l10n.authLoginWithMobileNumber,
+          style: theme.textTheme.titleLarge?.copyWith(
+            color: const Color(0xFF0B2343),
+            fontWeight: FontWeight.w900,
+            letterSpacing: -.25,
           ),
-        ],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Text(
-            context.l10n.authLoginWithMobileNumber,
-            style: theme.textTheme.titleMedium?.copyWith(
-              color: const Color(0xFF0B2343),
-              fontWeight: FontWeight.w900,
-              letterSpacing: -.25,
-            ),
+        ),
+        const SizedBox(height: 2),
+        Text(
+          context.l10n.authWeLlSendYouA,
+          style: theme.textTheme.bodySmall?.copyWith(
+            color: const Color(0xFF6E7B90),
           ),
-          const SizedBox(height: 2),
-          Text(
-            context.l10n.authWeLlSendYouA,
-            style: theme.textTheme.bodySmall?.copyWith(
-              color: const Color(0xFF6E7B90),
-            ),
+        ),
+        const SizedBox(height: 10),
+        Container(
+          height: 50,
+          decoration: BoxDecoration(
+            color: const Color(0xFFFBFCFE),
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: const Color(0xFFD9E1EC)),
           ),
-          const SizedBox(height: 10),
-          Container(
-            height: 50,
-            decoration: BoxDecoration(
-              color: const Color(0xFFFBFCFE),
+          child: Row(
+            children: [
+              const SizedBox(width: 12),
+              const Text('🇮🇳', style: TextStyle(fontSize: 18)),
+              const SizedBox(width: 6),
+              const Text(
+                '+91',
+                style: TextStyle(
+                  color: Color(0xFF0D2C52),
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+              const Icon(
+                Icons.keyboard_arrow_down_rounded,
+                color: Color(0xFF5E6D82),
+                size: 20,
+              ),
+              const SizedBox(width: 7),
+              Container(width: 1, height: 28, color: const Color(0xFFDCE3EC)),
+              const SizedBox(width: 10),
+              Expanded(
+                child: TextField(
+                  key: const Key('auth-phone'),
+                  controller: phoneController,
+                  enabled: !isLoading,
+                  keyboardType: TextInputType.phone,
+                  textInputAction: TextInputAction.done,
+                  autofillHints: const [AutofillHints.telephoneNumber],
+                  onSubmitted: (_) {
+                    if (!isLoading) onContinue();
+                  },
+                  decoration: InputDecoration(
+                    hintText: context.l10n.authEnterMobileNumber,
+                    border: InputBorder.none,
+                    isDense: true,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 10),
+            ],
+          ),
+        ),
+        const SizedBox(height: 10),
+        FilledButton(
+          key: const Key('auth-phone-submit'),
+          onPressed: isLoading ? null : onContinue,
+          style: FilledButton.styleFrom(
+            minimumSize: const Size.fromHeight(50),
+            backgroundColor: const Color(0xFF073A6A),
+            foregroundColor: Colors.white,
+            disabledBackgroundColor: const Color(
+              0xFF073A6A,
+            ).withValues(alpha: .42),
+            shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: const Color(0xFFD9E1EC)),
             ),
-            child: Row(
-              children: [
-                const SizedBox(width: 12),
-                const Text('🇮🇳', style: TextStyle(fontSize: 18)),
-                const SizedBox(width: 6),
-                const Text(
-                  '+91',
-                  style: TextStyle(
-                    color: Color(0xFF0D2C52),
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-                const Icon(
-                  Icons.keyboard_arrow_down_rounded,
-                  color: Color(0xFF5E6D82),
-                  size: 20,
-                ),
-                const SizedBox(width: 7),
-                Container(
-                  width: 1,
-                  height: 28,
-                  color: const Color(0xFFDCE3EC),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: TextField(
-                    key: const Key('auth-phone'),
-                    controller: phoneController,
-                    enabled: !isLoading,
-                    keyboardType: TextInputType.phone,
-                    textInputAction: TextInputAction.done,
-                    autofillHints: const [AutofillHints.telephoneNumber],
-                    onSubmitted: (_) {
-                      if (!isLoading) onContinue();
-                    },
-                    decoration: InputDecoration(
-                      hintText: context.l10n.authEnterMobileNumber,
-                      border: InputBorder.none,
-                      isDense: true,
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 10),
-              ],
+            textStyle: const TextStyle(
+              fontSize: 15,
+              fontWeight: FontWeight.w900,
             ),
           ),
-          const SizedBox(height: 10),
-          FilledButton(
-            key: const Key('auth-phone-submit'),
-            onPressed: isLoading ? null : onContinue,
-            style: FilledButton.styleFrom(
-              minimumSize: const Size.fromHeight(50),
-              backgroundColor: const Color(0xFF073A6A),
-              foregroundColor: Colors.white,
-              disabledBackgroundColor:
-                  const Color(0xFF073A6A).withValues(alpha: .42),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(14),
-              ),
-              textStyle: const TextStyle(
-                fontSize: 15,
-                fontWeight: FontWeight.w900,
-              ),
-            ),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Text(context.l10n.authGetOtp),
-                SizedBox(width: 8),
-                Icon(Icons.arrow_forward_rounded, size: 18),
-              ],
-            ),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Text(context.l10n.authGetOtp),
+              SizedBox(width: 8),
+              Icon(Icons.arrow_forward_rounded, size: 18),
+            ],
           ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 }
@@ -506,10 +560,7 @@ class _OtpVerificationCardState extends State<_OtpVerificationCard> {
                   color: const Color(0xFFFFF2D2),
                   borderRadius: BorderRadius.circular(13),
                 ),
-                child: const Icon(
-                  Icons.sms_outlined,
-                  color: Color(0xFFB2770D),
-                ),
+                child: const Icon(Icons.sms_outlined, color: Color(0xFFB2770D)),
               ),
               const SizedBox(width: 10),
               Expanded(
@@ -536,8 +587,10 @@ class _OtpVerificationCardState extends State<_OtpVerificationCard> {
                 onPressed: widget.isLoading ? null : widget.onChangePhone,
                 style: TextButton.styleFrom(
                   minimumSize: Size.zero,
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 4,
+                    vertical: 4,
+                  ),
                   tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                   foregroundColor: const Color(0xFFB2770D),
                 ),
@@ -584,8 +637,10 @@ class _OtpVerificationCardState extends State<_OtpVerificationCard> {
               ),
               focusedBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(14),
-                borderSide:
-                    const BorderSide(color: Color(0xFF0B3565), width: 1.5),
+                borderSide: const BorderSide(
+                  color: Color(0xFF0B3565),
+                  width: 1.5,
+                ),
               ),
             ),
           ),
@@ -597,8 +652,9 @@ class _OtpVerificationCardState extends State<_OtpVerificationCard> {
               minimumSize: const Size.fromHeight(50),
               backgroundColor: const Color(0xFF073A6A),
               foregroundColor: Colors.white,
-              disabledBackgroundColor:
-                  const Color(0xFF073A6A).withValues(alpha: .42),
+              disabledBackgroundColor: const Color(
+                0xFF073A6A,
+              ).withValues(alpha: .42),
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(14),
               ),
@@ -795,9 +851,9 @@ class _EmailPanel extends StatelessWidget {
             Text(
               context.l10n.authSignInWithEmail,
               style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                    color: const Color(0xFF0B2343),
-                    fontWeight: FontWeight.w900,
-                  ),
+                color: const Color(0xFF0B2343),
+                fontWeight: FontWeight.w900,
+              ),
             ),
           if (!registering) const SizedBox(height: 8),
           if (registering) ...[
@@ -831,8 +887,9 @@ class _EmailPanel extends StatelessWidget {
             controller: passwordController,
             enabled: !isLoading,
             obscureText: obscurePassword,
-            textInputAction:
-                registering ? TextInputAction.next : TextInputAction.done,
+            textInputAction: registering
+                ? TextInputAction.next
+                : TextInputAction.done,
             autofillHints: [
               registering ? AutofillHints.newPassword : AutofillHints.password,
             ],
@@ -878,8 +935,10 @@ class _EmailPanel extends StatelessWidget {
                 onPressed: isLoading ? null : onForgotPassword,
                 style: TextButton.styleFrom(
                   foregroundColor: const Color(0xFFB2770D),
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 2, vertical: 3),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 2,
+                    vertical: 3,
+                  ),
                   minimumSize: Size.zero,
                   tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                 ),
@@ -965,9 +1024,9 @@ class _DividerLabel extends StatelessWidget {
           child: Text(
             label,
             style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                  color: const Color(0xFF7A8799),
-                  fontWeight: FontWeight.w600,
-                ),
+              color: const Color(0xFF7A8799),
+              fontWeight: FontWeight.w600,
+            ),
           ),
         ),
         const Expanded(child: Divider(color: Color(0xFFDDE4ED))),
@@ -984,9 +1043,9 @@ class _GoogleMark extends StatelessWidget {
     return Text(
       'G',
       style: Theme.of(context).textTheme.titleMedium?.copyWith(
-            color: const Color(0xFF4285F4),
-            fontWeight: FontWeight.w900,
-          ),
+        color: const Color(0xFF4285F4),
+        fontWeight: FontWeight.w900,
+      ),
     );
   }
 }
