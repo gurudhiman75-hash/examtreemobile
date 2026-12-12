@@ -82,6 +82,77 @@ void main() {
     expect(second.topics, ['sports']);
     // Study tags are not shown as reading.
     expect(second.more, isEmpty);
+    expect(second.image, isNull);
+    expect(second.quickFacts, isNull);
+  });
+
+  test('keeps the lead after a live-format photo with no caption', () {
+    const url = 'https://example.org/media%2Fphoto.jpg?alt=media&token=fixture';
+    final story = parseDay('''
+## 1. RBI policy update
+
+![]($url)
+
+**Why in news:** This is the lead.
+
+- A key point
+''').single;
+
+    expect(story.image?.url, url);
+    expect(story.image?.caption, isEmpty);
+    expect(story.image?.credit, isEmpty);
+    expect(story.summary, 'This is the lead.');
+    expect(story.points, ['A key point']);
+    expect(story.more, isEmpty);
+  });
+
+  test('reads credited images and localized quick-facts rows', () {
+    for (final label in ['Quick facts', 'संक्षिप्त जानकारी', 'ਸੰਖੇਪ ਜਾਣਕਾਰੀ']) {
+      final story = parseDay('''
+## 1. Institution story
+
+![Headquarters](https://example.org/photo.jpg "Author / Commons")
+
+**Why in news:** This is the lead.
+
+> **$label:** Institution
+> Founded: 1935
+> Headquarters: City
+
+> **Background:** Extra reading.
+''').single;
+
+      expect(story.image?.caption, 'Headquarters');
+      expect(story.image?.credit, 'Author / Commons');
+      expect(story.summary, 'This is the lead.');
+      expect(story.quickFacts?.name, 'Institution');
+      expect(story.quickFacts?.rows.map((row) => row.label), [
+        'Founded',
+        'Headquarters',
+      ]);
+      expect(story.quickFacts?.rows.first.text, '1935');
+      expect(story.more.single.text, 'Extra reading.');
+    }
+  });
+
+  test('drops malformed or non-HTTPS picture markup without losing the lead', () {
+    for (final picture in [
+      '![](http://example.org/photo.jpg)',
+      '![](https:///photo.jpg)',
+      '![](https://person@example.org/photo.jpg)',
+      '![caption](broken',
+    ]) {
+      final story = parseDay('''
+## 1. Story
+
+$picture
+
+**Why in news:** This is the lead.
+''').single;
+
+      expect(story.image, isNull);
+      expect(story.summary, 'This is the lead.');
+    }
   });
 
   test('drops a chunk with no title', () {

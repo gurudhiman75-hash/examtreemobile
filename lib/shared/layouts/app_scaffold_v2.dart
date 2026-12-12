@@ -88,6 +88,7 @@ class AppScaffold extends ConsumerStatefulWidget {
 }
 
 class _AppScaffoldState extends ConsumerState<AppScaffold> {
+  final _scaffoldKey = GlobalKey<ScaffoldState>();
   bool _railExtended = true;
 
   void _goBranch(int index) {
@@ -249,293 +250,313 @@ class _AppScaffoldState extends ConsumerState<AppScaffold> {
           )
         : widget.navigationShell;
 
-    return Scaffold(
-      appBar: onHome
-          ? null
-          : AppBar(
-              automaticallyImplyLeading: false,
-              backgroundColor: const Color(0xFFFFFFFF),
-              foregroundColor: const Color(0xFF10264A),
-              surfaceTintColor: Colors.transparent,
-              elevation: 0,
-              scrolledUnderElevation: 0,
-              shape: const Border(bottom: BorderSide(color: Color(0xFFE8EDF3))),
-              leading: expandedNavigation
-                  ? null
-                  : Builder(
-                      builder: (context) => IconButton(
-                        key: const Key('shell-open-navigation'),
-                        tooltip: 'Open navigation',
-                        onPressed: () => Scaffold.of(context).openDrawer(),
-                        icon: const Icon(Icons.menu_rounded),
-                      ),
-                    ),
-              title: Text(
-                localizedShellDestinationLabel(context, currentIndex),
-                style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                  color: const Color(0xFF10264A),
-                  fontWeight: FontWeight.w800,
-                  letterSpacing: -0.25,
-                ),
-              ),
-              actions: [
-                const AppLanguageButton(iconSize: 24),
-                Padding(
-                  padding: const EdgeInsets.only(right: 8),
-                  child: Semantics(
-                    button: true,
-                    label: 'Open profile',
-                    child: InkWell(
-                      onTap: () => context.push('/profile'),
-                      customBorder: const CircleBorder(),
-                      child: CircleAvatar(
-                        radius: 18,
-                        backgroundColor: const Color(0xFFEAF2FB),
-                        foregroundColor: const Color(0xFF0B3A6F),
-                        child: Text(
-                          initial,
-                          style: Theme.of(context).textTheme.labelLarge
-                              ?.copyWith(fontWeight: FontWeight.w800),
+    return PopScope<Object?>(
+      canPop: onHome,
+      onPopInvokedWithResult: (didPop, _) {
+        if (didPop || onHome) return;
+        final scaffold = _scaffoldKey.currentState;
+        if (scaffold?.isDrawerOpen == true) {
+          scaffold!.closeDrawer();
+          return;
+        }
+        _goBranch(0);
+      },
+      child: Scaffold(
+        key: _scaffoldKey,
+        appBar: onHome
+            ? null
+            : AppBar(
+                automaticallyImplyLeading: false,
+                backgroundColor: const Color(0xFFFFFFFF),
+                foregroundColor: const Color(0xFF10264A),
+                surfaceTintColor: Colors.transparent,
+                elevation: 0,
+                scrolledUnderElevation: 0,
+                shape: const Border(bottom: BorderSide(color: Color(0xFFE8EDF3))),
+                leading: expandedNavigation
+                    ? null
+                    : Builder(
+                        builder: (context) => IconButton(
+                          key: const Key('shell-open-navigation'),
+                          tooltip: 'Open navigation',
+                          onPressed: () => Scaffold.of(context).openDrawer(),
+                          icon: const Icon(Icons.menu_rounded),
                         ),
                       ),
-                    ),
+                title: Text(
+                  localizedShellDestinationLabel(context, currentIndex),
+                  style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                    color: const Color(0xFF10264A),
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: -0.25,
                   ),
                 ),
-              ],
-            ),
-      drawer: expandedNavigation
-          ? null
-          : NavigationDrawer(
-              selectedIndex: currentIndex,
-              onDestinationSelected: (index) {
-                if (index <= 4) {
-                  _closeDrawerAnd(() => _goBranch(index));
-                  return;
-                }
-                switch (index) {
-                  case 5:
-                    _closeDrawerAnd(() => context.push('/profile'));
-                  case 6:
-                    _closeDrawerAnd(() => context.push('/my-exams'));
-                  case 7:
-                    _closeDrawerAnd(() => context.push('/daily'));
-                  case 8:
-                    _closeDrawerAnd(() => context.push('/exam-day'));
-                  case 9:
-                    _closeDrawerAnd(() => context.push('/store?section=tests'));
-                  case 10:
-                    _closeDrawerAnd(
-                      () => context.push('/store?section=batches'),
-                    );
-                }
-              },
-              children: [
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(20, 18, 20, 14),
-                  child: Row(
-                    children: [
-                      CircleAvatar(
-                        radius: 22,
-                        backgroundColor: const Color(0xFFFFF0C2),
-                        foregroundColor: const Color(0xFF0B3A6F),
-                        child: Text(
-                          initial,
-                          style: Theme.of(context).textTheme.titleSmall
-                              ?.copyWith(fontWeight: FontWeight.w800),
+                actions: [
+                  const AppLanguageButton(iconSize: 24),
+                  Padding(
+                    padding: const EdgeInsets.only(right: 8),
+                    child: Semantics(
+                      button: true,
+                      label: 'Open profile',
+                      child: InkWell(
+                        onTap: () => context.push('/profile'),
+                        customBorder: const CircleBorder(),
+                        child: CircleAvatar(
+                          radius: 18,
+                          backgroundColor: const Color(0xFFEAF2FB),
+                          foregroundColor: const Color(0xFF0B3A6F),
+                          child: Text(
+                            initial,
+                            style: Theme.of(context).textTheme.labelLarge
+                                ?.copyWith(fontWeight: FontWeight.w800),
+                          ),
                         ),
                       ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              displayName,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: Theme.of(context).textTheme.titleSmall
-                                  ?.copyWith(fontWeight: FontWeight.w800),
-                            ),
-                            if (contact.isNotEmpty)
-                              Text(
-                                contact,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: Theme.of(context).textTheme.bodySmall
-                                    ?.copyWith(color: scheme.onSurfaceVariant),
-                              ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                const Divider(),
-                NavigationDrawerDestination(
-                  icon: Icon(Icons.home_outlined),
-                  selectedIcon: Icon(Icons.home_rounded),
-                  label: Text(context.l10n.navHome),
-                ),
-                NavigationDrawerDestination(
-                  icon: Icon(Icons.menu_book_outlined),
-                  selectedIcon: Icon(Icons.menu_book_rounded),
-                  label: Text(context.l10n.navLearn),
-                ),
-                NavigationDrawerDestination(
-                  icon: Icon(Icons.assignment_outlined),
-                  selectedIcon: Icon(Icons.assignment_rounded),
-                  label: Text(context.l10n.navTests),
-                ),
-                NavigationDrawerDestination(
-                  icon: Icon(Icons.newspaper_outlined),
-                  selectedIcon: Icon(Icons.newspaper_rounded),
-                  label: Text(context.l10n.navCurrentAffairs),
-                ),
-                NavigationDrawerDestination(
-                  icon: Icon(Icons.bar_chart_outlined),
-                  selectedIcon: Icon(Icons.bar_chart_rounded),
-                  label: Text(context.l10n.navResults),
-                ),
-                const Padding(
-                  padding: EdgeInsets.fromLTRB(28, 18, 16, 8),
-                  child: Text('PREPARATION'),
-                ),
-                NavigationDrawerDestination(
-                  icon: Icon(Icons.person_outline_rounded),
-                  selectedIcon: Icon(Icons.person_rounded),
-                  label: Text(context.l10n.navProfile),
-                ),
-                const NavigationDrawerDestination(
-                  icon: Icon(Icons.bookmarks_outlined),
-                  selectedIcon: Icon(Icons.bookmarks_rounded),
-                  label: Text('My exams'),
-                ),
-                const NavigationDrawerDestination(
-                  icon: Icon(Icons.auto_awesome_outlined),
-                  selectedIcon: Icon(Icons.auto_awesome_rounded),
-                  label: Text('Daily Companion'),
-                ),
-                const NavigationDrawerDestination(
-                  icon: Icon(Icons.event_available_outlined),
-                  selectedIcon: Icon(Icons.event_available_rounded),
-                  label: Text('Exam day'),
-                ),
-                const Padding(
-                  padding: EdgeInsets.fromLTRB(28, 18, 16, 8),
-                  child: Text('STORE'),
-                ),
-                const NavigationDrawerDestination(
-                  icon: Icon(Icons.shopping_bag_outlined),
-                  selectedIcon: Icon(Icons.shopping_bag_rounded),
-                  label: Text('Buy test series'),
-                ),
-                const NavigationDrawerDestination(
-                  icon: Icon(Icons.school_outlined),
-                  selectedIcon: Icon(Icons.school_rounded),
-                  label: Text('Buy batches'),
-                ),
-              ],
-            ),
-      body: body,
-      floatingActionButton: showDailyAction
-          ? FloatingActionButton.extended(
-              onPressed: () => context.push('/daily'),
-              tooltip: dueCount > 0
-                  ? 'Open Daily Companion with $dueCount revision ${dueCount == 1 ? 'question' : 'questions'} due'
-                  : 'Open Daily Companion',
-              backgroundColor: const Color(0xFFFFF0C2),
-              foregroundColor: const Color(0xFF0B3A6F),
-              icon: const Icon(Icons.auto_awesome_rounded, size: 20),
-              label: Text(dailyLabel),
-            )
-          : null,
-      floatingActionButtonLocation: FloatingActionButtonLocation.endFloat,
-      bottomNavigationBar: expandedNavigation
-          ? null
-          : DecoratedBox(
-              decoration: BoxDecoration(
-                color: Colors.white,
-                border: const Border(top: BorderSide(color: Color(0xFFE8EDF3))),
-                boxShadow: [
-                  BoxShadow(
-                    color: const Color(0xFF10264A).withValues(alpha: 0.07),
-                    blurRadius: 24,
-                    offset: const Offset(0, -6),
+                    ),
                   ),
                 ],
               ),
-              child: SafeArea(
-                top: false,
-                child: NavigationBarTheme(
-                  data: NavigationBarThemeData(
-                    height: 72,
-                    backgroundColor: Colors.white,
-                    indicatorColor: const Color(0xFFFFF0C2),
-                    elevation: 0,
-                    labelBehavior:
-                        NavigationDestinationLabelBehavior.alwaysShow,
-                    iconTheme: WidgetStateProperty.resolveWith((states) {
-                      final selected = states.contains(WidgetState.selected);
-                      return IconThemeData(
-                        color: selected
-                            ? const Color(0xFF0B3A6F)
-                            : const Color(0xFF7B8796),
-                        size: selected ? 25 : 23,
+        drawer: expandedNavigation
+            ? null
+            : NavigationDrawer(
+                selectedIndex: currentIndex,
+                onDestinationSelected: (index) {
+                  if (index <= 4) {
+                    _closeDrawerAnd(() => _goBranch(index));
+                    return;
+                  }
+                  switch (index) {
+                    case 5:
+                      _closeDrawerAnd(() => context.push('/profile'));
+                    case 6:
+                      _closeDrawerAnd(() => context.push('/my-exams'));
+                    case 7:
+                      _closeDrawerAnd(() => context.push('/daily'));
+                    case 8:
+                      _closeDrawerAnd(() => context.push('/exam-day'));
+                    case 9:
+                      _closeDrawerAnd(() => context.push('/store?section=tests'));
+                    case 10:
+                      _closeDrawerAnd(
+                        () => context.push('/store?section=batches'),
                       );
-                    }),
-                    labelTextStyle: WidgetStateProperty.resolveWith((states) {
-                      final selected = states.contains(WidgetState.selected);
-                      return TextStyle(
-                        color: selected
-                            ? const Color(0xFF0B3A6F)
-                            : const Color(0xFF526277),
-                        fontSize: 12,
-                        fontWeight: selected
-                            ? FontWeight.w800
-                            : FontWeight.w600,
-                        letterSpacing: 0.1,
-                      );
-                    }),
+                  }
+                },
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(20, 18, 20, 14),
+                    child: Row(
+                      children: [
+                        CircleAvatar(
+                          radius: 22,
+                          backgroundColor: const Color(0xFFFFF0C2),
+                          foregroundColor: const Color(0xFF0B3A6F),
+                          child: Text(
+                            initial,
+                            style: Theme.of(context).textTheme.titleSmall
+                                ?.copyWith(fontWeight: FontWeight.w800),
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                displayName,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: Theme.of(context).textTheme.titleSmall
+                                    ?.copyWith(fontWeight: FontWeight.w800),
+                              ),
+                              if (contact.isNotEmpty)
+                                Text(
+                                  contact,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: Theme.of(context).textTheme.bodySmall
+                                      ?.copyWith(color: scheme.onSurfaceVariant),
+                                ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
-                  child: NavigationBar(
-                    selectedIndex: currentIndex,
-                    onDestinationSelected: _goBranch,
-                    destinations: [
-                      NavigationDestination(
-                        icon: Icon(Icons.home_outlined),
-                        selectedIcon: Icon(Icons.home_rounded),
-                        label: context.l10n.navHome,
-                        tooltip: context.l10n.navHome,
-                      ),
-                      NavigationDestination(
-                        icon: Icon(Icons.menu_book_outlined),
-                        selectedIcon: Icon(Icons.menu_book_rounded),
-                        label: context.l10n.navLearn,
-                        tooltip: context.l10n.navLearn,
-                      ),
-                      NavigationDestination(
-                        icon: Icon(Icons.assignment_outlined),
-                        selectedIcon: Icon(Icons.assignment_rounded),
-                        label: context.l10n.navTests,
-                        tooltip: context.l10n.navTests,
-                      ),
-                      NavigationDestination(
-                        icon: Icon(Icons.newspaper_outlined),
-                        selectedIcon: Icon(Icons.newspaper_rounded),
-                        label: context.l10n.navCurrentAffairs,
-                        tooltip: context.l10n.navCurrentAffairs,
-                      ),
-                      NavigationDestination(
-                        icon: Icon(Icons.bar_chart_outlined),
-                        selectedIcon: Icon(Icons.bar_chart_rounded),
-                        label: context.l10n.navResults,
-                        tooltip: context.l10n.navResults,
-                      ),
-                    ],
+                  const Divider(),
+                  NavigationDrawerDestination(
+                    icon: Icon(Icons.home_outlined),
+                    selectedIcon: Icon(Icons.home_rounded),
+                    label: Text(context.l10n.navHome),
+                  ),
+                  NavigationDrawerDestination(
+                    icon: Icon(Icons.menu_book_outlined),
+                    selectedIcon: Icon(Icons.menu_book_rounded),
+                    label: Text(context.l10n.navLearn),
+                  ),
+                  NavigationDrawerDestination(
+                    icon: Icon(Icons.assignment_outlined),
+                    selectedIcon: Icon(Icons.assignment_rounded),
+                    label: Text(context.l10n.navTests),
+                  ),
+                  NavigationDrawerDestination(
+                    icon: Icon(Icons.newspaper_outlined),
+                    selectedIcon: Icon(Icons.newspaper_rounded),
+                    label: Text(context.l10n.navCurrentAffairs),
+                  ),
+                  NavigationDrawerDestination(
+                    icon: Icon(Icons.bar_chart_outlined),
+                    selectedIcon: Icon(Icons.bar_chart_rounded),
+                    label: Text(context.l10n.navResults),
+                  ),
+                  const Padding(
+                    padding: EdgeInsets.fromLTRB(28, 18, 16, 8),
+                    child: Text('PREPARATION'),
+                  ),
+                  NavigationDrawerDestination(
+                    icon: Icon(Icons.person_outline_rounded),
+                    selectedIcon: Icon(Icons.person_rounded),
+                    label: Text(context.l10n.navProfile),
+                  ),
+                  const NavigationDrawerDestination(
+                    icon: Icon(Icons.bookmarks_outlined),
+                    selectedIcon: Icon(Icons.bookmarks_rounded),
+                    label: Text('My exams'),
+                  ),
+                  const NavigationDrawerDestination(
+                    icon: Icon(Icons.auto_awesome_outlined),
+                    selectedIcon: Icon(Icons.auto_awesome_rounded),
+                    label: Text('Daily Companion'),
+                  ),
+                  const NavigationDrawerDestination(
+                    icon: Icon(Icons.event_available_outlined),
+                    selectedIcon: Icon(Icons.event_available_rounded),
+                    label: Text('Exam day'),
+                  ),
+                  const Padding(
+                    padding: EdgeInsets.fromLTRB(28, 18, 16, 8),
+                    child: Text('STORE'),
+                  ),
+                  const NavigationDrawerDestination(
+                    icon: Icon(Icons.shopping_bag_outlined),
+                    selectedIcon: Icon(Icons.shopping_bag_rounded),
+                    label: Text('Buy test series'),
+                  ),
+                  const NavigationDrawerDestination(
+                    icon: Icon(Icons.school_outlined),
+                    selectedIcon: Icon(Icons.school_rounded),
+                    label: Text('Buy batches'),
+                  ),
+                ],
+              ),
+        body: body,
+        floatingActionButton: showDailyAction
+            ? FloatingActionButton.extended(
+                onPressed: () => context.push('/daily'),
+                tooltip: dueCount > 0
+                    ? 'Open Daily Companion with $dueCount revision ${dueCount == 1 ? 'question' : 'questions'} due'
+                    : 'Open Daily Companion',
+                backgroundColor: const Color(0xFFFFF0C2),
+                foregroundColor: const Color(0xFF0B3A6F),
+                icon: const Icon(Icons.auto_awesome_rounded, size: 20),
+                label: Text(dailyLabel),
+              )
+            : null,
+        floatingActionButtonLocation: FloatingActionButtonLocation.endFloat,
+        bottomNavigationBar: expandedNavigation
+            ? null
+            : DecoratedBox(
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  border: const Border(top: BorderSide(color: Color(0xFFE8EDF3))),
+                  boxShadow: [
+                    BoxShadow(
+                      color: const Color(0xFF10264A).withValues(alpha: 0.07),
+                      blurRadius: 24,
+                      offset: const Offset(0, -6),
+                    ),
+                  ],
+                ),
+                child: SafeArea(
+                  top: false,
+                  child: NavigationBarTheme(
+                    data: NavigationBarThemeData(
+                      height: 72,
+                      backgroundColor: Colors.white,
+                      indicatorColor: const Color(0xFFFFF0C2),
+                      elevation: 0,
+                      labelBehavior:
+                          NavigationDestinationLabelBehavior.alwaysShow,
+                      iconTheme: WidgetStateProperty.resolveWith((states) {
+                        final selected = states.contains(WidgetState.selected);
+                        return IconThemeData(
+                          color: selected
+                              ? const Color(0xFF0B3A6F)
+                              : const Color(0xFF7B8796),
+                          size: selected ? 25 : 23,
+                        );
+                      }),
+                      labelTextStyle: WidgetStateProperty.resolveWith((states) {
+                        final selected = states.contains(WidgetState.selected);
+                        return TextStyle(
+                          color: selected
+                              ? const Color(0xFF0B3A6F)
+                              : const Color(0xFF526277),
+                          fontSize: 12,
+                          fontWeight: selected
+                              ? FontWeight.w700
+                              : FontWeight.w600,
+                          height: 1.15,
+                          letterSpacing: 0.1,
+                        );
+                      }),
+                    ),
+                    child: NavigationBar(
+                      selectedIndex: currentIndex,
+                      onDestinationSelected: _goBranch,
+                      destinations: [
+                        NavigationDestination(
+                          icon: Icon(Icons.home_outlined),
+                          selectedIcon: Icon(Icons.home_rounded),
+                          label: context.l10n.navHome,
+                          tooltip: context.l10n.navHome,
+                        ),
+                        NavigationDestination(
+                          icon: Icon(Icons.menu_book_outlined),
+                          selectedIcon: Icon(Icons.menu_book_rounded),
+                          label: context.l10n.navLearn,
+                          tooltip: context.l10n.navLearn,
+                        ),
+                        NavigationDestination(
+                          icon: Icon(Icons.assignment_outlined),
+                          selectedIcon: Icon(Icons.assignment_rounded),
+                          label: context.l10n.navTests,
+                          tooltip: context.l10n.navTests,
+                        ),
+                        NavigationDestination(
+                          icon: Icon(Icons.newspaper_outlined),
+                          selectedIcon: Icon(Icons.newspaper_rounded),
+                          // A short label keeps all five phone tabs aligned.
+                          // The full destination name is still read/spoken.
+                          label: switch (Localizations.localeOf(context).languageCode) {
+                            'hi' => 'करंट',
+                            'pa' => 'ਕਰੰਟ',
+                            _ => 'CA',
+                          },
+                          tooltip: context.l10n.navCurrentAffairs,
+                        ),
+                        NavigationDestination(
+                          icon: Icon(Icons.bar_chart_outlined),
+                          selectedIcon: Icon(Icons.bar_chart_rounded),
+                          label: context.l10n.navResults,
+                          tooltip: context.l10n.navResults,
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               ),
-            ),
+      ),
     );
   }
 }
