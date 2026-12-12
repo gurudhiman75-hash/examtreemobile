@@ -926,6 +926,18 @@ class AppLocalizationsPa extends AppLocalizations {
   String get homeExamCategories => 'ਪ੍ਰੀਖਿਆ ਸ਼੍ਰੇਣੀਆਂ';
 
   @override
+  String get homeTodayActivity => 'ਅੱਜ ਦੀ ਸਰਗਰਮੀ';
+
+  @override
+  String get homeActivityTestsCompleted => 'ਪੂਰੇ ਕੀਤੇ ਟੈਸਟ';
+
+  @override
+  String get homeActivityViewResults => 'ਨਤੀਜੇ ਵੇਖੋ';
+
+  @override
+  String get navCurrentAffairsShort => 'ਕਰੰਟ';
+
+  @override
   String get homeSeeAll => 'ਸਾਰੇ ਦੇਖੋ';
 
   @override

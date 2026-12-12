@@ -88,7 +88,6 @@ class HomeScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final analyticsAsync = ref.watch(userAnalyticsProvider);
     final activeAsync = ref.watch(inProgressExamsProvider);
     final availableAsync = ref.watch(availableExamsProvider);
     final resultsAsync = ref.watch(userResultsProvider);
@@ -163,6 +162,9 @@ class HomeScreen extends ConsumerWidget {
     );
     final currentAffairsSetting = homeConfig.settingFor('current_affairs');
     final todayGoalSetting = homeConfig.settingFor('today_goal');
+    final activityTitle = todayGoalSetting.title.trim();
+    final legacyActivityTitle =
+        activityTitle.replaceAll('’', "'").toLowerCase() == "today's goal";
     final heroSetting = homeConfig.settingFor('hero');
 
     final configurableSections = <String, Widget>{
@@ -403,6 +405,7 @@ class HomeScreen extends ConsumerWidget {
       'recommended_learning': recommendedLearningSetting.isVisible
           ? MobilePlannedContentSection(
               slotKey: 'home_learn',
+              compactRows: true,
               title: recommendedLearningSetting.title.trim().isNotEmpty
                   ? recommendedLearningSetting.title
                   : context.l10n.homeRecommendedLearning,
@@ -426,25 +429,30 @@ class HomeScreen extends ConsumerWidget {
           ? Column(
               children: [
                 _SectionTitle(
-                  title: todayGoalSetting.title.trim().isNotEmpty
-                      ? todayGoalSetting.title
-                      : "Today's Goal",
-                  action: context.l10n.homeSeeAll,
-                  onAction: () => context.push('/profile'),
+                  title: activityTitle.isEmpty || legacyActivityTitle
+                      ? context.l10n.homeTodayActivity
+                      : activityTitle,
                   subtitle: todayGoalSetting.subtitle,
                   iconName: todayGoalSetting.iconName,
                   iconUrl: todayGoalSetting.iconUrl,
                 ),
                 const SizedBox(height: 6),
-                analyticsAsync.when(
+                resultsAsync.when(
                   loading: () => const _LoadingCard(height: 112),
-                  error: (error, stack) => _ErrorCard(
-                    title: context.l10n.homeProgressUnavailable,
-                    onRetry: () => ref.invalidate(userAnalyticsProvider),
-                  ),
-                  data: (analytics) => _TodayGoalCard(
-                    analytics: analytics,
-                    onTap: () => context.push('/profile'),
+                  error: (error, stack) => user == null
+                      ? _TodayActivityCard(
+                          results: const [],
+                          now: currentTime,
+                          onTap: () => context.go('/results'),
+                        )
+                      : _ErrorCard(
+                          title: context.l10n.homeProgressUnavailable,
+                          onRetry: () => ref.invalidate(userResultsProvider),
+                        ),
+                  data: (results) => _TodayActivityCard(
+                    results: results,
+                    now: currentTime,
+                    onTap: () => context.go('/results'),
                   ),
                 ),
                 const SizedBox(height: 16),
@@ -461,7 +469,7 @@ class HomeScreen extends ConsumerWidget {
         .toList(growable: false);
 
     return ColoredBox(
-      color: const Color(0xFFF6F7F9),
+      color: const Color(0xFFFAF7F1),
       child: SafeArea(
         child: RefreshIndicator(
           onRefresh: () => _refreshAll(ref),
@@ -1494,13 +1502,15 @@ class _HomePromoFallback extends StatelessWidget {
                         color: Color(0xFF15806C),
                       ),
                       SizedBox(width: 6),
-                      Text(
-                        'EXAMTREE',
-                        style: TextStyle(
-                          color: Color(0xFF15806C),
-                          fontSize: 11,
-                          fontWeight: FontWeight.w900,
-                          letterSpacing: .9,
+                      Flexible(
+                        child: Text(
+                          'EXAMTREE',
+                          style: TextStyle(
+                            color: Color(0xFF15806C),
+                            fontSize: 11,
+                            fontWeight: FontWeight.w900,
+                            letterSpacing: .9,
+                          ),
                         ),
                       ),
                     ],
@@ -2552,6 +2562,9 @@ class _ContinueLearningCard extends StatelessWidget {
     }
 
     final action = state.action!;
+    if (action.kind == HomePrimaryActionKind.reviseDue) {
+      return _RevisionSpotlight(action: action, onOpen: () => onOpen(action));
+    }
     final theme = Theme.of(context);
 
     return _SurfaceCard(
@@ -2595,11 +2608,13 @@ class _ContinueLearningCard extends StatelessWidget {
               const SizedBox(height: 7),
               Row(
                 children: [
-                  Text(
-                    action.actionLabel,
-                    style: theme.textTheme.labelSmall?.copyWith(
-                      color: const Color(0xFF0B3A6F),
-                      fontWeight: FontWeight.w900,
+                  Flexible(
+                    child: Text(
+                      action.actionLabel,
+                      style: theme.textTheme.labelSmall?.copyWith(
+                        color: const Color(0xFF0B3A6F),
+                        fontWeight: FontWeight.w900,
+                      ),
                     ),
                   ),
                   const SizedBox(width: 4),
@@ -2668,162 +2683,209 @@ class _LearningIcon extends StatelessWidget {
   }
 }
 
-class _TodayGoalCard extends StatelessWidget {
-  const _TodayGoalCard({required this.analytics, required this.onTap});
+class _RevisionSpotlight extends StatelessWidget {
+  const _RevisionSpotlight({required this.action, required this.onOpen});
 
-  final Analytics analytics;
-  final VoidCallback onTap;
+  final HomePrimaryAction action;
+  final VoidCallback onOpen;
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final accuracy = analytics.averageAccuracy.clamp(0, 100).round();
-
-    final intro = Row(
-      children: [
-        Container(
-          width: 54,
-          height: 54,
-          decoration: BoxDecoration(
-            color: Colors.white.withValues(alpha: .72),
-            borderRadius: BorderRadius.circular(16),
-          ),
-          child: const Icon(
-            Icons.track_changes_rounded,
-            color: Color(0xFF1672E8),
-            size: 31,
-          ),
-        ),
-        const SizedBox(width: 12),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                context.l10n.homeKeepGoing,
-                style: theme.textTheme.titleMedium?.copyWith(
-                  fontWeight: FontWeight.w900,
-                  color: const Color(0xFF10264A),
+    final textTheme = Theme.of(context).textTheme;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: const Color(0xFF162B47),
+        borderRadius: BorderRadius.circular(22),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(18),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            DecoratedBox(
+              decoration: BoxDecoration(
+                color: const Color(0xFFFFE8AE),
+                borderRadius: BorderRadius.circular(20),
+              ),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 5,
+                ),
+                child: Text(
+                  action.eyebrow.toUpperCase(),
+                  style: textTheme.labelMedium?.copyWith(
+                    color: const Color(0xFF162B47),
+                    fontWeight: FontWeight.w800,
+                  ),
                 ),
               ),
-              const SizedBox(height: 3),
-              Text(
-                context.l10n.homeTestsCompleted(analytics.totalTestsAttempted),
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: const Color(0xFF526B91),
+            ),
+            const SizedBox(height: 12),
+            Text(
+              action.title,
+              style: textTheme.headlineSmall?.copyWith(
+                color: Colors.white,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              action.description,
+              style: textTheme.bodyMedium?.copyWith(
+                color: const Color(0xFFD9E3EF),
+              ),
+            ),
+            const SizedBox(height: 16),
+            FilledButton(
+              onPressed: onOpen,
+              style: FilledButton.styleFrom(
+                backgroundColor: const Color(0xFFFFD482),
+                foregroundColor: const Color(0xFF162B47),
+                minimumSize: const Size(double.infinity, 48),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 10,
+                ),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(13),
                 ),
               ),
-            ],
-          ),
-        ),
-      ],
-    );
-
-    final metrics = Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        _GoalMetric(
-          value: '${analytics.totalTestsAttempted}',
-          label: context.l10n.homeTests,
-        ),
-        const _GoalDivider(),
-        _GoalMetric(value: '$accuracy%', label: context.l10n.resultAccuracy),
-      ],
-    );
-
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(20),
-        child: Ink(
-          decoration: BoxDecoration(
-            gradient: const LinearGradient(
-              colors: [Color(0xFFE9F5FF), Color(0xFFDDEEFF)],
-            ),
-            borderRadius: BorderRadius.circular(20),
-            border: Border.all(color: const Color(0xFFCFE3F8)),
-            boxShadow: [
-              BoxShadow(
-                color: const Color(0xFF1672E8).withValues(alpha: .07),
-                blurRadius: 14,
-                offset: const Offset(0, 6),
+              child: Row(
+                children: [
+                  Expanded(child: Text(action.actionLabel)),
+                  const SizedBox(width: 8),
+                  const Icon(Icons.arrow_forward_rounded, size: 20),
+                ],
               ),
-            ],
-          ),
-          child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: LayoutBuilder(
-              builder: (context, constraints) {
-                final largeText =
-                    MediaQuery.textScalerOf(context).scale(1) > 1.3;
-                if (largeText || constraints.maxWidth < 340) {
-                  return Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      intro,
-                      const SizedBox(height: 14),
-                      Align(alignment: Alignment.centerRight, child: metrics),
-                    ],
-                  );
-                }
-                return Row(
-                  children: [
-                    Expanded(child: intro),
-                    const SizedBox(width: 12),
-                    metrics,
-                  ],
-                );
-              },
             ),
-          ),
+          ],
         ),
       ),
     );
   }
 }
 
-class _GoalDivider extends StatelessWidget {
-  const _GoalDivider();
+class _TodayActivityCard extends StatelessWidget {
+  const _TodayActivityCard({
+    required this.results,
+    required this.now,
+    required this.onTap,
+  });
+
+  final List<Result> results;
+  final DateTime now;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      width: 1,
-      height: 38,
-      margin: const EdgeInsets.symmetric(horizontal: 14),
-      color: const Color(0xFF9FC8EE),
+    final today = now.toLocal();
+    var completed = 0;
+    var correct = 0;
+    var answered = 0;
+    for (final result in results) {
+      if (!DateUtils.isSameDay(today, result.calculatedAt.toLocal())) continue;
+      completed++;
+      correct += result.correctCount;
+      answered += result.correctCount + result.incorrectCount;
+    }
+    final accuracy = answered == 0
+        ? '—'
+        : '${(100 * correct / answered).clamp(0, 100).round()}%';
+    final l10n = context.l10n;
+    final tests = _ActivityMetric(
+      value: '$completed',
+      label: l10n.homeActivityTestsCompleted,
+    );
+    final score = _ActivityMetric(value: accuracy, label: l10n.resultAccuracy);
+    const divider = Color(0xFFE7E0D5);
+    const navy = Color(0xFF162B47);
+
+    return Material(
+      color: Colors.white,
+      shape: RoundedRectangleBorder(
+        side: const BorderSide(color: divider),
+        borderRadius: BorderRadius.circular(19),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 14, 16, 4),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            LayoutBuilder(
+              builder: (context, constraints) {
+                final largeText =
+                    MediaQuery.textScalerOf(context).scale(14) > 20;
+                if (largeText || constraints.maxWidth < 230) {
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [tests, const SizedBox(height: 12), score],
+                  );
+                }
+                return IntrinsicHeight(
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(child: tests),
+                      const VerticalDivider(
+                        width: 24,
+                        thickness: 1,
+                        color: divider,
+                      ),
+                      Expanded(child: score),
+                    ],
+                  ),
+                );
+              },
+            ),
+            const SizedBox(height: 8),
+            const Divider(height: 1, color: divider),
+            TextButton(
+              onPressed: onTap,
+              style: TextButton.styleFrom(
+                foregroundColor: navy,
+                minimumSize: const Size(0, 48),
+                padding: EdgeInsets.zero,
+                alignment: Alignment.centerLeft,
+              ),
+              child: Row(
+                children: [
+                  Expanded(child: Text(l10n.homeActivityViewResults)),
+                  const SizedBox(width: 8),
+                  const Icon(Icons.arrow_forward_rounded, size: 18),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }
 
-class _GoalMetric extends StatelessWidget {
-  const _GoalMetric({required this.value, required this.label});
+class _ActivityMetric extends StatelessWidget {
+  const _ActivityMetric({required this.value, required this.label});
 
   final String value;
   final String label;
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
+    final textTheme = Theme.of(context).textTheme;
     return Column(
-      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
           value,
-          style: theme.textTheme.titleLarge?.copyWith(
-            color: const Color(0xFF10264A),
-            fontWeight: FontWeight.w900,
+          style: textTheme.headlineSmall?.copyWith(
+            color: const Color(0xFF162B47),
+            fontWeight: FontWeight.w800,
           ),
         ),
         Text(
           label,
-          style: theme.textTheme.labelSmall?.copyWith(
-            color: const Color(0xFF526B91),
-            fontWeight: FontWeight.w700,
-          ),
+          style: textTheme.bodySmall?.copyWith(color: const Color(0xFF526177)),
         ),
       ],
     );
@@ -3029,87 +3091,54 @@ class _HomeHeader extends StatelessWidget {
   }
 }
 
+// Vector paths and colors from the website's /examtree-mark.svg (128 × 112).
+// Keep the same proportions when the Home header changes size.
 class _ExamtreeMarkPainter extends CustomPainter {
   const _ExamtreeMarkPainter();
 
   @override
   void paint(Canvas canvas, Size size) {
-    final navy = Paint()..color = const Color(0xFF15806C);
-    final deep = Paint()..color = const Color(0xFF0F6A59);
-    final gold = Paint()..color = const Color(0xFFF4A21B);
+    const sourceSize = Size(128, 112);
+    final fitted = applyBoxFit(BoxFit.contain, sourceSize, size).destination;
+    canvas.save();
+    canvas.translate(
+      (size.width - fitted.width) / 2,
+      (size.height - fitted.height) / 2,
+    );
+    canvas.scale(
+      fitted.width / sourceSize.width,
+      fitted.height / sourceSize.height,
+    );
 
-    final left = Path()
-      ..moveTo(size.width * .08, size.height * .18)
-      ..quadraticBezierTo(
-        size.width * .30,
-        size.height * .22,
-        size.width * .48,
-        size.height * .38,
-      )
-      ..lineTo(size.width * .48, size.height * .92)
-      ..quadraticBezierTo(
-        size.width * .28,
-        size.height * .73,
-        size.width * .08,
-        size.height * .70,
-      )
+    final book = Path()
+      ..moveTo(5, 34)
+      ..quadraticBezierTo(5, 32, 8, 33)
+      ..cubicTo(29, 37, 49, 44, 57, 56)
+      ..quadraticBezierTo(62, 64, 62, 77)
+      ..lineTo(62, 107)
+      ..cubicTo(48, 94, 33, 93, 19, 88)
+      ..quadraticBezierTo(12, 85, 10, 76)
+      ..close()
+      ..moveTo(123, 34)
+      ..quadraticBezierTo(123, 32, 120, 33)
+      ..cubicTo(99, 37, 79, 44, 71, 56)
+      ..quadraticBezierTo(66, 64, 66, 77)
+      ..lineTo(66, 107)
+      ..cubicTo(80, 94, 95, 93, 109, 88)
+      ..quadraticBezierTo(116, 85, 118, 76)
       ..close();
-    canvas.drawPath(left, navy);
+    canvas.drawPath(book, Paint()..color = const Color(0xFF183454));
 
-    final right = Path()
-      ..moveTo(size.width * .92, size.height * .18)
-      ..quadraticBezierTo(
-        size.width * .70,
-        size.height * .22,
-        size.width * .52,
-        size.height * .38,
-      )
-      ..lineTo(size.width * .52, size.height * .92)
-      ..quadraticBezierTo(
-        size.width * .72,
-        size.height * .73,
-        size.width * .92,
-        size.height * .70,
-      )
+    final spark = Path()
+      ..moveTo(64, 4)
+      ..cubicTo(69, 16, 73, 20, 83, 25)
+      ..cubicTo(73, 30, 69, 34, 64, 46)
+      ..cubicTo(59, 34, 55, 30, 45, 25)
+      ..cubicTo(55, 20, 59, 16, 64, 4)
       ..close();
-    canvas.drawPath(right, deep);
+    canvas.drawPath(spark, Paint()..color = const Color(0xFFFFBA0A));
 
-    final flame = Path()
-      ..moveTo(size.width * .50, size.height * .12)
-      ..cubicTo(
-        size.width * .62,
-        size.height * .04,
-        size.width * .72,
-        size.height * .17,
-        size.width * .67,
-        size.height * .31,
-      )
-      ..cubicTo(
-        size.width * .63,
-        size.height * .43,
-        size.width * .55,
-        size.height * .48,
-        size.width * .50,
-        size.height * .55,
-      )
-      ..cubicTo(
-        size.width * .45,
-        size.height * .48,
-        size.width * .37,
-        size.height * .43,
-        size.width * .33,
-        size.height * .31,
-      )
-      ..cubicTo(
-        size.width * .28,
-        size.height * .17,
-        size.width * .38,
-        size.height * .04,
-        size.width * .50,
-        size.height * .12,
-      )
-      ..close();
-    canvas.drawPath(flame, gold);
+    canvas.restore();
   }
 
   @override
@@ -3496,8 +3525,8 @@ class _QuickAction extends StatelessWidget {
 class _SectionTitle extends StatelessWidget {
   const _SectionTitle({
     required this.title,
-    required this.action,
-    required this.onAction,
+    this.action,
+    this.onAction,
     this.subtitle = '',
     this.iconName = '',
     this.iconUrl = '',
@@ -3505,8 +3534,8 @@ class _SectionTitle extends StatelessWidget {
 
   final String title;
   final String subtitle;
-  final String action;
-  final VoidCallback onAction;
+  final String? action;
+  final VoidCallback? onAction;
   final String iconName;
   final String iconUrl;
 
@@ -3543,6 +3572,12 @@ class _SectionTitle extends StatelessWidget {
         Flexible(child: titleText),
       ],
     );
+    if (action == null || onAction == null) {
+      return Align(
+        alignment: AlignmentDirectional.centerStart,
+        child: titleWidget,
+      );
+    }
     final actionWidget = TextButton(
       onPressed: onAction,
       style: TextButton.styleFrom(
@@ -3551,7 +3586,7 @@ class _SectionTitle extends StatelessWidget {
         tapTargetSize: MaterialTapTargetSize.shrinkWrap,
         visualDensity: VisualDensity.compact,
       ),
-      child: Text(action),
+      child: Text(action!),
     );
     final largeText = MediaQuery.textScalerOf(context).scale(1) > 1.5;
 
@@ -3604,22 +3639,11 @@ class _SectionTitle extends StatelessWidget {
         Expanded(
           child: Text(
             title,
-            style: AppTypography.premiumHeading(
-              theme.textTheme.titleLarge,
-            ).copyWith(color: const Color(0xFF10264A)),
+            style: AppTypography.premiumHeading(theme.textTheme.titleLarge)
+                .copyWith(color: const Color(0xFF10264A)),
           ),
         ),
       ],
-    );
-    final actionWidget = TextButton(
-      onPressed: onAction,
-      style: TextButton.styleFrom(
-        padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 0),
-        minimumSize: Size.zero,
-        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-        visualDensity: VisualDensity.compact,
-      ),
-      child: Text(action),
     );
     final heading = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -3636,6 +3660,17 @@ class _SectionTitle extends StatelessWidget {
           ),
         ),
       ],
+    );
+    if (action == null || onAction == null) return heading;
+    final actionWidget = TextButton(
+      onPressed: onAction,
+      style: TextButton.styleFrom(
+        padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 0),
+        minimumSize: Size.zero,
+        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+        visualDensity: VisualDensity.compact,
+      ),
+      child: Text(action!),
     );
     final largeText = MediaQuery.textScalerOf(context).scale(1) > 1.5;
     if (largeText) {
@@ -4025,31 +4060,55 @@ class _EmptyRecommendations extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final message = Text(
+      catalogueEmpty
+          ? (emptyText ?? context.l10n.homeNoTests)
+          : context.l10n.homeCaughtUp,
+    );
+    final browse = TextButton(
+      onPressed: onBrowse,
+      child: Text(context.l10n.homeBrowse),
+    );
+    final icon = Container(
+      width: 48,
+      height: 48,
+      decoration: BoxDecoration(
+        color: AppColors.skyContainer,
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: const Icon(
+        Icons.explore_rounded,
+        color: AppColors.onSkyContainer,
+      ),
+    );
     return _SurfaceCard(
-      child: Row(
-        children: [
-          Container(
-            width: 48,
-            height: 48,
-            decoration: BoxDecoration(
-              color: AppColors.skyContainer,
-              borderRadius: BorderRadius.circular(16),
-            ),
-            child: const Icon(
-              Icons.explore_rounded,
-              color: AppColors.onSkyContainer,
-            ),
-          ),
-          const SizedBox(width: AppSpacing.md),
-          Expanded(
-            child: Text(
-              catalogueEmpty
-                  ? (emptyText ?? context.l10n.homeNoTests)
-                  : context.l10n.homeCaughtUp,
-            ),
-          ),
-          TextButton(onPressed: onBrowse, child: Text(context.l10n.homeBrowse)),
-        ],
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          if (MediaQuery.textScalerOf(context).scale(14) > 20 ||
+              constraints.maxWidth < 230) {
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    icon,
+                    const SizedBox(width: AppSpacing.md),
+                    Expanded(child: message),
+                  ],
+                ),
+                browse,
+              ],
+            );
+          }
+          return Row(
+            children: [
+              icon,
+              const SizedBox(width: AppSpacing.md),
+              Expanded(child: message),
+              browse,
+            ],
+          );
+        },
       ),
     );
   }

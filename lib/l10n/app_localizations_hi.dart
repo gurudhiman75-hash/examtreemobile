@@ -923,6 +923,18 @@ class AppLocalizationsHi extends AppLocalizations {
   String get homeExamCategories => 'परीक्षा श्रेणियाँ';
 
   @override
+  String get homeTodayActivity => 'आज की गतिविधि';
+
+  @override
+  String get homeActivityTestsCompleted => 'पूरे किए गए टेस्ट';
+
+  @override
+  String get homeActivityViewResults => 'नतीजे देखें';
+
+  @override
+  String get navCurrentAffairsShort => 'करंट';
+
+  @override
   String get homeSeeAll => 'सभी देखें';
 
   @override

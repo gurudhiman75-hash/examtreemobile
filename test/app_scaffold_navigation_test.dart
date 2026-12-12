@@ -61,12 +61,8 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    final currentAffairs = tester.widget<NavigationDestination>(
-      find.byWidgetPredicate(
-        (widget) => widget is NavigationDestination && widget.label == 'CA',
-      ),
-    );
-    expect(currentAffairs.tooltip, 'Current Affairs');
+    expect(find.text('CA'), findsOneWidget);
+    expect(find.byTooltip('Current Affairs'), findsOneWidget);
 
     for (final path in paths.skip(1)) {
       router.go(path);

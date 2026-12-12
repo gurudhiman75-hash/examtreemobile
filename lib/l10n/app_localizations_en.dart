@@ -924,6 +924,18 @@ class AppLocalizationsEn extends AppLocalizations {
   String get homeExamCategories => 'Exam Categories';
 
   @override
+  String get homeTodayActivity => 'Today’s Activity';
+
+  @override
+  String get homeActivityTestsCompleted => 'Tests completed';
+
+  @override
+  String get homeActivityViewResults => 'View results';
+
+  @override
+  String get navCurrentAffairsShort => 'CA';
+
+  @override
   String get homeSeeAll => 'See All';
 
   @override
