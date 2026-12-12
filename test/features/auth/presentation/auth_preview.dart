@@ -2,8 +2,7 @@ import 'dart:io';
 
 import 'package:examtree/core/theme/app_theme.dart';
 import 'package:examtree/features/auth/presentation/widgets/auth_entry_view.dart';
-import 'package:examtree/features/promotions/domain/promotion_campaign.dart';
-import 'package:examtree/features/promotions/presentation/widgets/promotion_carousel.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -68,69 +67,41 @@ void main() {
     addTearDown(password.dispose);
     addTearDown(confirmation.dispose);
 
-    const campaigns = <PromotionCampaign>[
-      PromotionCampaign(
-        id: 'preview-learn',
-        title: 'Let’s build your exam success',
-        subtitle:
-            'Master concepts. Practice smarter. Get real results.',
-        placements: {PromotionPlacement.login},
-        priority: 30,
-      ),
-      PromotionCampaign(
-        id: 'preview-practice',
-        title: 'Practice the way real exams ask',
-        subtitle:
-            'Focused mock tests and detailed solutions build exam readiness.',
-        placements: {PromotionPlacement.login},
-        priority: 20,
-      ),
-      PromotionCampaign(
-        id: 'preview-progress',
-        title: 'Know what to revise next',
-        subtitle:
-            'Continue where you left off and keep revision targeted.',
-        placements: {PromotionPlacement.login},
-        priority: 10,
-      ),
-    ];
-
-    return MaterialApp(
-      debugShowCheckedModeBanner: false,
-      theme: previewTheme(),
-      home: MediaQuery(
-        data: const MediaQueryData(
-          size: phoneSize,
-          devicePixelRatio: 1,
-          disableAnimations: true,
-        ),
-        child: AuthEntryView(
-          registering: registering,
-          isLoading: false,
-          obscurePassword: true,
-          loadingMessage: null,
-          phoneController: phone,
-          otpController: otp,
-          phoneCodeSent: false,
-          phoneNumber: null,
-          nameController: name,
-          emailController: email,
-          passwordController: password,
-          confirmPasswordController: confirmation,
-          showApple: false,
-          onPhoneContinue: () {},
-          onVerifyPhoneCode: () {},
-          onResendPhoneCode: () {},
-          onChangePhone: () {},
-          onApple: () {},
-          onGoogle: () {},
-          onSubmit: () {},
-          onTogglePassword: () {},
-          onForgotPassword: () {},
-          onToggleMode: () {},
-          promotionalContent: const PromotionCarousel(
-            campaigns: campaigns,
-            visualStyle: PromotionCarouselVisualStyle.loginFeature,
+    return ProviderScope(
+      child: MaterialApp(
+        debugShowCheckedModeBanner: false,
+        theme: previewTheme(),
+        home: MediaQuery(
+          data: const MediaQueryData(
+            size: phoneSize,
+            devicePixelRatio: 1,
+            disableAnimations: true,
+          ),
+          child: AuthEntryView(
+            registering: registering,
+            isLoading: false,
+            obscurePassword: true,
+            loadingMessage: null,
+            phoneController: phone,
+            otpController: otp,
+            phoneCodeSent: false,
+            phoneNumber: null,
+            nameController: name,
+            emailController: email,
+            passwordController: password,
+            confirmPasswordController: confirmation,
+            showApple: false,
+            onPhoneContinue: () {},
+            onVerifyPhoneCode: () {},
+            onResendPhoneCode: () {},
+            onChangePhone: () {},
+            onApple: () {},
+            onGoogle: () {},
+            onSubmit: () {},
+            onTogglePassword: () {},
+            onForgotPassword: () {},
+            onToggleMode: () {},
+            autoAdvanceCarousel: false,
           ),
         ),
       ),

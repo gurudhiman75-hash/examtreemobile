@@ -6,39 +6,11 @@ import 'package:go_router/go_router.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 
 import '../../promotions/domain/promotion_campaign.dart';
-import '../../promotions/presentation/widgets/promotion_carousel.dart';
+import '../../promotions/presentation/providers/promotion_providers.dart';
 import '../domain/auth_error_messages.dart';
 import 'providers/auth_providers.dart';
 import 'widgets/auth_entry_view.dart';
 import '../../../l10n/l10n.dart';
-
-const _loginFallbackCampaigns = <PromotionCampaign>[
-  PromotionCampaign(
-    id: 'login-feature-learn',
-    title: 'Let’s build your exam success',
-    subtitle:
-        'Master concepts. Practice smarter. Get real results.',
-    placements: {PromotionPlacement.login},
-    priority: 30,
-  ),
-  PromotionCampaign(
-    id: 'login-feature-practice',
-    title: 'Practice the way real exams ask',
-    subtitle:
-        'Use focused mock tests and detailed solutions to turn preparation into exam readiness.',
-    placements: {PromotionPlacement.login},
-    priority: 20,
-  ),
-  PromotionCampaign(
-    id: 'login-feature-progress',
-    title: 'Know what to revise next',
-    subtitle:
-        'Continue where you left off and use your progress to keep revision targeted.',
-    placements: {PromotionPlacement.login},
-    priority: 10,
-  ),
-];
-
 
 class LoginScreen extends ConsumerStatefulWidget {
   const LoginScreen({super.key});
@@ -97,7 +69,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
 
     _beginLoading(context.l10n.loginPreparingSignIn);
     try {
-      await ref.read(authControllerProvider).signInWithEmailAndPassword(
+      await ref
+          .read(authControllerProvider)
+          .signInWithEmailAndPassword(
             email,
             password,
             onSetupStage: _onSetupStage,
@@ -137,17 +111,13 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
         context.l10n.loginTooManyVerificationAttemptsPlease,
       'quota-exceeded' =>
         context.l10n.loginSmsVerificationIsTemporarilyUnavailable,
-      'app-not-authorized' =>
-        context.l10n.loginThisExamtreeBuildIsNot,
-      'captcha-check-failed' =>
-        context.l10n.loginPhoneVerificationCouldNotBe,
+      'app-not-authorized' => context.l10n.loginThisExamtreeBuildIsNot,
+      'captcha-check-failed' => context.l10n.loginPhoneVerificationCouldNotBe,
       'network-request-failed' =>
         context.l10n.loginCouldNotReachTheVerification,
-      'session-expired' =>
-        context.l10n.loginThisVerificationSessionHasExpired,
+      'session-expired' => context.l10n.loginThisVerificationSessionHasExpired,
       'invalid-verification-code' => context.l10n.loginTheOtpYouEnteredIs,
-      'operation-not-allowed' =>
-        context.l10n.loginPhoneSignInIsNot,
+      'operation-not-allowed' => context.l10n.loginPhoneSignInIsNot,
       _ => context.l10n.loginUnableToVerifyThisMobile,
     };
   }
@@ -162,10 +132,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
 
     _beginLoading(context.l10n.loginSendingOtp);
     try {
-      final result = await ref.read(authControllerProvider).startPhoneVerification(
-            phoneNumber,
-            onSetupStage: _onSetupStage,
-          );
+      final result = await ref
+          .read(authControllerProvider)
+          .startPhoneVerification(phoneNumber, onSetupStage: _onSetupStage);
       if (!mounted) return;
       if (result is PhoneVerificationCodeSent) {
         setState(() {
@@ -203,7 +172,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
 
     _beginLoading(context.l10n.loginVerifyingOtp);
     try {
-      await ref.read(authControllerProvider).confirmPhoneVerification(
+      await ref
+          .read(authControllerProvider)
+          .confirmPhoneVerification(
             session: session,
             smsCode: code,
             onSetupStage: _onSetupStage,
@@ -232,7 +203,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
 
     _beginLoading(context.l10n.loginSendingANewOtp);
     try {
-      final result = await ref.read(authControllerProvider).startPhoneVerification(
+      final result = await ref
+          .read(authControllerProvider)
+          .startPhoneVerification(
             session.phoneNumber,
             forceResendingToken: session.forceResendingToken,
             onSetupStage: _onSetupStage,
@@ -268,9 +241,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     if (_isLoading) return;
     _beginLoading(context.l10n.loginPreparingGoogleSignIn);
     try {
-      await ref.read(authControllerProvider).signInWithGoogle(
-            onSetupStage: _onSetupStage,
-          );
+      await ref
+          .read(authControllerProvider)
+          .signInWithGoogle(onSetupStage: _onSetupStage);
     } on AuthServerStartException catch (error) {
       if (!mounted) return;
       _showMessage(error.message);
@@ -284,14 +257,11 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     } on FirebaseAuthException catch (error) {
       if (!mounted) return;
       final message = switch (error.code) {
-        'operation-not-allowed' =>
-          context.l10n.loginGoogleSignInIsTemporarily,
+        'operation-not-allowed' => context.l10n.loginGoogleSignInIsTemporarily,
         'account-exists-with-different-credential' =>
           context.l10n.loginThisEmailAlreadyHasAn,
-        'google-email-unverified' =>
-          context.l10n.loginGoogleDidNotProvideA,
-        'network-request-failed' =>
-          context.l10n.loginGoogleSignInCouldNot,
+        'google-email-unverified' => context.l10n.loginGoogleDidNotProvideA,
+        'network-request-failed' => context.l10n.loginGoogleSignInCouldNot,
         _ => context.l10n.loginGoogleSignInCouldNot2,
       };
       _showMessage(message);
@@ -310,25 +280,22 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     if (_isLoading) return;
     _beginLoading(context.l10n.loginPreparingAppleSignIn);
     try {
-      await ref.read(authControllerProvider).signInWithApple(
-            onSetupStage: _onSetupStage,
-          );
+      await ref
+          .read(authControllerProvider)
+          .signInWithApple(onSetupStage: _onSetupStage);
     } on AuthServerStartException catch (error) {
       if (!mounted) return;
       _showMessage(error.message);
     } on FirebaseAuthException catch (error) {
       if (!mounted) return;
       final message = switch (error.code) {
-        'web-context-cancelled' || 'canceled' =>
-          context.l10n.loginAppleSignInWasCanceled,
-        'operation-not-allowed' =>
-          context.l10n.loginAppleSignInIsTemporarily,
+        'web-context-cancelled' ||
+        'canceled' => context.l10n.loginAppleSignInWasCanceled,
+        'operation-not-allowed' => context.l10n.loginAppleSignInIsTemporarily,
         'account-exists-with-different-credential' =>
           context.l10n.loginThisEmailAlreadyHasAn2,
-        'apple-email-unavailable' =>
-          context.l10n.loginAppleDidNotProvideA,
-        'network-request-failed' =>
-          context.l10n.loginAppleSignInCouldNot,
+        'apple-email-unavailable' => context.l10n.loginAppleDidNotProvideA,
+        'network-request-failed' => context.l10n.loginAppleSignInCouldNot,
         _ => context.l10n.loginAppleSignInCouldNot2,
       };
       _showMessage(message);
@@ -374,7 +341,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
 
     _beginLoading(context.l10n.loginPreparingAccountSetup);
     try {
-      await ref.read(authControllerProvider).registerWithEmailAndPassword(
+      await ref
+          .read(authControllerProvider)
+          .registerWithEmailAndPassword(
             displayName: name,
             email: email,
             password: password,
@@ -445,16 +414,26 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(
-        SnackBar(
-          content: Text(message),
-          duration: const Duration(seconds: 8),
-        ),
+        SnackBar(content: Text(message), duration: const Duration(seconds: 8)),
       );
   }
 
   @override
   Widget build(BuildContext context) {
     final showApple = !kIsWeb && defaultTargetPlatform == TargetPlatform.iOS;
+    final campaigns =
+        ref
+            .watch(promotionsForPlacementProvider(PromotionPlacement.login))
+            .value ??
+        const <PromotionCampaign>[];
+    if (campaigns.isNotEmpty) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        ref
+            .read(promotionSessionRegistryProvider)
+            .markLoginCampaignsPresented(campaigns);
+      });
+    }
     return AuthEntryView(
       registering: _registerMode,
       isLoading: _isLoading,
@@ -468,12 +447,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       emailController: _emailController,
       passwordController: _passwordController,
       confirmPasswordController: _confirmPasswordController,
-      promotionalContent: const PromotionPlacementView(
-        placement: PromotionPlacement.login,
-        markLoginCampaignsPresented: true,
-        visualStyle: PromotionCarouselVisualStyle.loginFeature,
-        fallbackCampaigns: _loginFallbackCampaigns,
-      ),
+      campaigns: campaigns,
       showApple: showApple,
       onPhoneContinue: _startPhoneSignIn,
       onVerifyPhoneCode: _verifyPhoneOtp,

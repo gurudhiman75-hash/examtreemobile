@@ -33,9 +33,12 @@ Future<void> showAppLanguagePicker(BuildContext context, WidgetRef ref) async {
 /// code (EN / हि / ਪੰ) as a small badge. Same footprint as the other header
 /// icons. Tapping it opens the language sheet.
 class AppLanguageButton extends ConsumerWidget {
-  const AppLanguageButton({super.key, this.iconSize = 26});
+  const AppLanguageButton({super.key, this.iconSize = 26, this.onDark = false});
 
   final double iconSize;
+
+  /// Light icon and gold badge, for use on a navy background.
+  final bool onDark;
 
   static String shortLabel(QuestionLanguage language) => switch (language) {
     QuestionLanguage.english => 'EN',
@@ -57,7 +60,7 @@ class AppLanguageButton extends ConsumerWidget {
         onPressed: () => showAppLanguagePicker(context, ref),
         visualDensity: VisualDensity.compact,
         style: IconButton.styleFrom(
-          foregroundColor: const Color(0xFF082A52),
+          foregroundColor: onDark ? Colors.white : const Color(0xFF082A52),
           backgroundColor: Colors.transparent,
         ),
         icon: SizedBox(
@@ -73,14 +76,19 @@ class AppLanguageButton extends ConsumerWidget {
                 child: Container(
                   padding: const EdgeInsets.symmetric(horizontal: 3.5),
                   decoration: BoxDecoration(
-                    color: const Color(0xFF0B3A6F),
+                    color: onDark
+                        ? const Color(0xFFFFD36B)
+                        : const Color(0xFF0B3A6F),
                     borderRadius: BorderRadius.circular(6),
-                    border: Border.all(color: Colors.white, width: 1.2),
+                    border: Border.all(
+                      color: onDark ? const Color(0xFF063A70) : Colors.white,
+                      width: 1.2,
+                    ),
                   ),
                   child: Text(
                     shortLabel(language),
-                    style: const TextStyle(
-                      color: Colors.white,
+                    style: TextStyle(
+                      color: onDark ? const Color(0xFF10264A) : Colors.white,
                       fontSize: 9,
                       height: 1.25,
                       fontWeight: FontWeight.w800,

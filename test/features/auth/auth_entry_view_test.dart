@@ -1,6 +1,7 @@
 import 'package:examtree/core/theme/app_theme.dart';
 import 'package:examtree/features/auth/presentation/widgets/auth_entry_view.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
@@ -41,37 +42,40 @@ void main() {
     VoidCallback? onResendPhoneCode,
     VoidCallback? onChangePhone,
   }) {
-    return MaterialApp(
-      theme: AppTheme.lightTheme,
-      home: MediaQuery(
-        data: MediaQueryData(
-          size: const Size(390, 844),
-          textScaler: TextScaler.linear(textScale),
-        ),
-        child: AuthEntryView(
-          registering: registering,
-          isLoading: loading,
-          obscurePassword: true,
-          loadingMessage: loadingMessage,
-          phoneController: phone,
-          otpController: otp,
-          phoneCodeSent: phoneCodeSent,
-          phoneNumber: phoneNumber,
-          nameController: name,
-          emailController: email,
-          passwordController: password,
-          confirmPasswordController: confirmation,
-          showApple: showApple,
-          onPhoneContinue: () {},
-          onVerifyPhoneCode: onVerifyPhoneCode ?? () {},
-          onResendPhoneCode: onResendPhoneCode ?? () {},
-          onChangePhone: onChangePhone ?? () {},
-          onApple: () {},
-          onGoogle: () {},
-          onSubmit: () {},
-          onTogglePassword: () {},
-          onForgotPassword: () {},
-          onToggleMode: () {},
+    return ProviderScope(
+      child: MaterialApp(
+        theme: AppTheme.lightTheme,
+        home: MediaQuery(
+          data: MediaQueryData(
+            size: const Size(390, 844),
+            textScaler: TextScaler.linear(textScale),
+          ),
+          child: AuthEntryView(
+            registering: registering,
+            isLoading: loading,
+            obscurePassword: true,
+            loadingMessage: loadingMessage,
+            phoneController: phone,
+            otpController: otp,
+            phoneCodeSent: phoneCodeSent,
+            phoneNumber: phoneNumber,
+            nameController: name,
+            emailController: email,
+            passwordController: password,
+            confirmPasswordController: confirmation,
+            showApple: showApple,
+            onPhoneContinue: () {},
+            onVerifyPhoneCode: onVerifyPhoneCode ?? () {},
+            onResendPhoneCode: onResendPhoneCode ?? () {},
+            onChangePhone: onChangePhone ?? () {},
+            onApple: () {},
+            onGoogle: () {},
+            onSubmit: () {},
+            onTogglePassword: () {},
+            onForgotPassword: () {},
+            onToggleMode: () {},
+            autoAdvanceCarousel: false,
+          ),
         ),
       ),
     );
@@ -92,6 +96,29 @@ void main() {
     expect(find.text('Email'), findsNothing);
     expect(find.text('Password'), findsNothing);
     expect(find.text('Name'), findsNothing);
+  });
+
+  testWidgets('login stage shows all five feature slides', (tester) async {
+    await tester.pumpWidget(view());
+    await tester.pumpAndSettle();
+
+    expect(find.text('Mock tests with detailed solutions'), findsOneWidget);
+    for (var i = 0; i < 5; i++) {
+      expect(find.byKey(Key('login-carousel-dot-$i')), findsOneWidget);
+    }
+    expect(find.byKey(const Key('app-language-button')), findsOneWidget);
+
+    final titles = [
+      'Know what to revise next',
+      'Today’s current affairs, ready to read',
+      'Your language, your exam',
+      'Save it, read it offline',
+    ];
+    for (var i = 0; i < titles.length; i++) {
+      await tester.tap(find.byKey(Key('login-carousel-dot-${i + 1}')));
+      await tester.pumpAndSettle();
+      expect(find.text(titles[i]), findsOneWidget);
+    }
   });
 
   testWidgets('Apple sign-in is an equivalent iOS auth action when enabled', (
@@ -132,6 +159,7 @@ void main() {
     expect(resend.onPressed, isNotNull);
 
     await tester.ensureVisible(resendFinder);
+    await tester.pump();
     await tester.tap(resendFinder);
     await tester.pump();
     expect(resendCalls, 1);
@@ -156,6 +184,7 @@ void main() {
 
     final toggle = find.byKey(const Key('auth-toggle-mode'));
     await tester.ensureVisible(toggle);
+    await tester.pump();
     expect(toggle, findsOneWidget);
     expect(tester.takeException(), isNull);
   });
