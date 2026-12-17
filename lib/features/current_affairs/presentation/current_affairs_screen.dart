@@ -1787,7 +1787,8 @@ class _HubState extends ConsumerState<CurrentAffairsScreen> {
           ref.invalidate(currentAffairsStoriesProvider);
           ref.invalidate(currentAffairsQuizProvider);
           try {
-            await ref.refresh(provider.future);
+            ref.invalidate(provider);
+            await ref.read(provider.future);
           } catch (_) {
             // The feed displays the retry view.
           }
