@@ -110,6 +110,7 @@ void main() {
   Future<void> pumpScreen(
     WidgetTester tester, {
     required CurrentAffairsFeed feed,
+    bool hub = false,
     double textScale = 1,
     List<DayStory>? dayStories,
     Size size = const Size(390, 844),
@@ -156,7 +157,7 @@ void main() {
               textScaler: TextScaler.linear(textScale),
               disableAnimations: true,
             ),
-            child: const Scaffold(body: CurrentAffairsScreen()),
+            child: Scaffold(body: hub ? const CurrentAffairsScreen() : const CurrentAffairsReader()),
           ),
         ),
       ),
@@ -164,6 +165,26 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 50));
   }
+
+  testWidgets('opens daily reading from the editions hub', (tester) async {
+    await pumpScreen(tester, feed: feedWithDay(), hub: true);
+    await tester.pumpAndSettle();
+    expect(find.text('Highlights'), findsOneWidget);
+    expect(find.text('November'), findsOneWidget);
+    expect(find.text('Weekly'), findsOneWidget);
+    await tester.tap(find.text('Daily'));
+    await tester.pumpAndSettle();
+    expect(find.text('The government announced a new scheme.'), findsOneWidget);
+  });
+
+  testWidgets('starts the published quiz from the hub', (tester) async {
+    await pumpScreen(tester, feed: feedWithDay(), hub: true);
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Start →'));
+    await tester.tap(find.text('Start →'));
+    await tester.pumpAndSettle();
+    expect(find.text('Which body runs the scheme?'), findsOneWidget);
+  });
 
   testWidgets('shows full stories with summary and key points visible', (
     tester,
