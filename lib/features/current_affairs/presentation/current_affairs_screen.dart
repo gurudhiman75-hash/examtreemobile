@@ -11,6 +11,8 @@ import '../../learn/presentation/providers/learning_resources_providers.dart';
 import '../domain/current_affairs_day.dart';
 import 'providers/current_affairs_providers.dart';
 
+part 'current_affairs_hub.dart';
+
 enum _Tab { stories, quiz }
 
 const _navy = Color(0xFF0B3A6F);
@@ -24,7 +26,10 @@ const _languages = <(String, String, String)>[
 ];
 
 class CurrentAffairsScreen extends ConsumerStatefulWidget {
-  const CurrentAffairsScreen({super.key});
+  const CurrentAffairsScreen({super.key, this.initialDate, this.showQuiz = false});
+
+  final String? initialDate;
+  final bool showQuiz;
 
   @override
   ConsumerState<CurrentAffairsScreen> createState() =>
@@ -36,6 +41,13 @@ class _CurrentAffairsScreenState extends ConsumerState<CurrentAffairsScreen> {
   _Tab _tab = _Tab.stories;
   String? _date;
   String _topic = 'all';
+
+  @override
+  void initState() {
+    super.initState();
+    _date = widget.initialDate;
+    _tab = widget.showQuiz ? _Tab.quiz : _Tab.stories;
+  }
 
   @override
   void dispose() {
@@ -341,7 +353,7 @@ class _DayStrip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final shown = days.take(14).toList(growable: false);
+    final shown = days;
     final scaler = MediaQuery.textScalerOf(context);
     // Grows with the reader's text size so the day labels never clip.
     final stripHeight = (scaler.scale(13) + scaler.scale(16)) * 1.25 + 30;
@@ -536,10 +548,22 @@ class _ReadingCard extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final size = ref.watch(currentAffairsReadingSizeProvider);
     final theme = Theme.of(context);
+    final language = ref.watch(currentAffairsLanguageCodeProvider);
+    final family = switch (language) {
+      'pa' => 'NotoSansGurmukhi',
+      'hi' => 'NotoSansDevanagari',
+      _ => 'Roboto',
+    };
+    final type = theme.textTheme;
+    final reading = type.copyWith(
+      titleLarge: type.titleLarge?.copyWith(fontSize: 24, height: 1.3),
+      bodyLarge: type.bodyLarge?.copyWith(fontSize: 18, height: 1.55),
+      bodyMedium: type.bodyMedium?.copyWith(fontSize: 16, height: 1.5),
+    );
     // Scale reading styles, leaving Android's own text scaling in effect.
     return Theme(
       data: theme.copyWith(
-        textTheme: theme.textTheme.apply(fontSizeFactor: size.factor),
+        textTheme: reading.apply(fontFamily: family, fontSizeFactor: size.factor),
       ),
       child: child,
     );
