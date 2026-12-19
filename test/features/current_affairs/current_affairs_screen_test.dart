@@ -112,6 +112,7 @@ void main() {
     required CurrentAffairsFeed feed,
     double textScale = 1,
     List<DayStory>? dayStories,
+    List<QuizQuestion>? quizQuestions,
     Size size = const Size(390, 844),
     Locale locale = const Locale('en'),
   }) async {
@@ -128,9 +129,9 @@ void main() {
             (ref) => QuestionLanguage.english,
           ),
           currentAffairsFeedProvider('en').overrideWith((ref) => feed),
-          currentAffairsStoriesProvider('day-3').overrideWith(
-            (ref) => dayStories ?? stories,
-          ),
+          currentAffairsStoriesProvider(
+            'day-3',
+          ).overrideWith((ref) => dayStories ?? stories),
           currentAffairsStoriesProvider('day-2').overrideWith(
             (ref) => const [
               DayStory(
@@ -143,7 +144,9 @@ void main() {
               ),
             ],
           ),
-          currentAffairsQuizProvider('quiz-3').overrideWith((ref) => questions),
+          currentAffairsQuizProvider(
+            'quiz-3',
+          ).overrideWith((ref) => quizQuestions ?? questions),
         ],
         child: MaterialApp(
           theme: AppTheme.lightTheme,
@@ -165,7 +168,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 50));
   }
 
-  testWidgets('shows full stories with summary and key points visible', (
+  testWidgets('lists compact story cards with one thing to remember', (
     tester,
   ) async {
     await pumpScreen(tester, feed: feedWithDay());
@@ -173,11 +176,40 @@ void main() {
     expect(find.text('Current Affairs'), findsOneWidget);
     expect(find.text('Thursday, 3 Dec 2026'), findsOneWidget);
     expect(find.text('Scheme announced for farmers'), findsOneWidget);
+    expect(
+      find.text('Remember: First fact', findRichText: true),
+      findsOneWidget,
+    );
+    // The full story is one tap away, not stacked into the feed.
+    expect(find.text('Second fact'), findsNothing);
+    expect(find.text('Earlier schemes were smaller.'), findsNothing);
+    expect(find.text('2 stories'), findsOneWidget);
+    // No tab switch and no per-story quiz in the feed.
+    expect(find.byKey(const Key('current-affairs-tab-quiz')), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('opens the full story and returns to the feed', (tester) async {
+    await pumpScreen(tester, feed: feedWithDay());
+
+    await tester.tap(find.text('Scheme announced for farmers'));
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const Key('current-affairs-story-page')), findsOneWidget);
     expect(find.text('The government announced a new scheme.'), findsOneWidget);
-    // Key points are readable without tapping the card.
+    expect(find.text('REMEMBER THIS'), findsOneWidget);
     expect(find.text('First fact'), findsOneWidget);
     expect(find.text('Second fact'), findsOneWidget);
     expect(find.text('Earlier schemes were smaller.'), findsOneWidget);
+
+    await tester.scrollUntilVisible(
+      find.byKey(const Key('current-affairs-story-back')),
+      200,
+    );
+    await tester.tap(find.byKey(const Key('current-affairs-story-back')));
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const Key('current-affairs-story-page')), findsNothing);
     expect(find.text('2 stories'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
@@ -186,11 +218,17 @@ void main() {
     tester,
   ) async {
     await pumpScreen(tester, feed: feedWithDay());
-    const summary = 'The government announced a new scheme.';
+    const remember = 'Remember: First fact';
     const quizQuestion = 'Which body runs the scheme?';
 
-    double sizeOf(String label) =>
-        tester.widget<Text>(find.text(label)).style!.fontSize!;
+    double sizeOf(String label, {bool rich = false}) {
+      final finder = rich
+          ? find.byWidgetPredicate(
+              (w) => w is Text && w.textSpan?.toPlainText() == label,
+            )
+          : find.text(label);
+      return tester.widget<Text>(finder).style!.fontSize!;
+    }
 
     Future<void> chooseSize(String option) async {
       await tester.tap(find.byKey(const Key('current-affairs-text-size')));
@@ -199,26 +237,26 @@ void main() {
       await tester.pumpAndSettle();
     }
 
-    final originalSummary = sizeOf(summary);
-    final originalTab = sizeOf('Stories');
+    final originalCard = sizeOf(remember, rich: true);
+    final originalNav = sizeOf('Latest');
 
     await chooseSize('large');
-    expect(sizeOf(summary), closeTo(originalSummary * 1.2, .001));
-    expect(sizeOf('Stories'), originalTab);
+    expect(sizeOf(remember, rich: true), closeTo(originalCard * 1.2, .001));
+    expect(sizeOf('Latest'), originalNav);
 
-    await tester.tap(find.byKey(const Key('current-affairs-tab-quiz')));
+    await tester.tap(find.byKey(const Key('current-affairs-quiz-row')));
     await tester.pumpAndSettle();
     final largeQuestion = sizeOf(quizQuestion);
 
     await chooseSize('extraLarge');
     expect(sizeOf(quizQuestion), closeTo(largeQuestion * 1.4 / 1.2, .001));
 
-    await tester.tap(find.byKey(const Key('current-affairs-tab-stories')));
+    await tester.pageBack();
     await tester.pumpAndSettle();
-    expect(sizeOf(summary), closeTo(originalSummary * 1.4, .001));
+    expect(sizeOf(remember, rich: true), closeTo(originalCard * 1.4, .001));
 
     await chooseSize('standard');
-    expect(sizeOf(summary), originalSummary);
+    expect(sizeOf(remember, rich: true), originalCard);
     expect(tester.takeException(), isNull);
   });
 
@@ -234,7 +272,7 @@ void main() {
     quickFacts: DayStoryFacts('Institution', [DayStoryNote('Founded', '1935')]),
   );
 
-  testWidgets('shows the story image, credit and lead without opening it', (
+  testWidgets('shows the story image, credit and lead on the story page', (
     tester,
   ) async {
     final recorder = ui.PictureRecorder();
@@ -253,6 +291,7 @@ void main() {
     addTearDown(() => cache.evict(provider));
 
     await pumpScreen(tester, feed: feedWithDay(), dayStories: [photoStory]);
+    await tester.tap(find.text('Photo story'));
     await tester.pumpAndSettle();
 
     expect(find.byType(Image), findsWidgets);
@@ -264,13 +303,12 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('keeps the topic banner and lead if a photo fails', (
-    tester,
-  ) async {
+  testWidgets('keeps the topic tag and lead if a photo fails', (tester) async {
     final cache = PaintingBinding.instance.imageCache;
     const provider = NetworkImage(photoUrl);
     cache.evict(provider);
     await pumpScreen(tester, feed: feedWithDay(), dayStories: [photoStory]);
+    await tester.tap(find.text('Photo story'));
     await tester.pumpAndSettle();
 
     expect(find.text('NATIONAL'), findsOneWidget);
@@ -339,10 +377,12 @@ void main() {
   ) async {
     await pumpScreen(tester, feed: feedWithDay());
 
-    await tester.tap(find.byKey(const Key('current-affairs-tab-quiz')));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 50));
+    expect(find.text('Today\'s quiz · 1 question'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('current-affairs-quiz-row')));
+    await tester.pumpAndSettle();
 
+    expect(find.text('Question 1 of 1'), findsOneWidget);
+    expect(find.text('From: Scheme announced for farmers'), findsOneWidget);
     expect(find.text('Which body runs the scheme?'), findsOneWidget);
     expect(find.text('The second body owns it.'), findsNothing);
 
@@ -350,8 +390,91 @@ void main() {
     await tester.pump();
 
     expect(find.text('The second body owns it.'), findsOneWidget);
+    expect(find.text('Not quite'), findsOneWidget);
     expect(find.text('Correct'), findsOneWidget);
     expect(find.text('Your answer'), findsOneWidget);
+    expect(find.text('See results'), findsOneWidget);
+  });
+
+  testWidgets('quiz moves one question at a time and reviews at the end', (
+    tester,
+  ) async {
+    const second = QuizQuestion(
+      number: 2,
+      question: 'Where was the final held?',
+      options: ['North', 'South'],
+      answer: 0,
+      explanation: '',
+      from: 'Final concludes',
+    );
+    await pumpScreen(
+      tester,
+      feed: feedWithDay(),
+      quizQuestions: [...questions, second],
+    );
+
+    // The quiz CTA at the end of the feed opens the same page.
+    await tester.scrollUntilVisible(
+      find.byKey(const Key('current-affairs-quiz-cta')),
+      300,
+      scrollable: find
+          .descendant(
+            of: find.byKey(const Key('current-affairs-scroll')),
+            matching: find.byType(Scrollable),
+          )
+          .first,
+    );
+    await tester.tap(find.byKey(const Key('current-affairs-quiz-cta')));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Question 1 of 2'), findsOneWidget);
+    expect(find.text('Where was the final held?'), findsNothing);
+
+    await tester.tap(find.byKey(const Key('quiz-1-option-1')));
+    await tester.pump();
+    expect(find.text('That\'s right'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('quiz-next')));
+    await tester.pump();
+
+    expect(find.text('Question 2 of 2'), findsOneWidget);
+    expect(find.text('Which body runs the scheme?'), findsNothing);
+    await tester.tap(find.byKey(const Key('quiz-skip')));
+    await tester.pump();
+    expect(find.text('Skipped'), findsOneWidget);
+    // The right answer is still revealed for a skipped question.
+    expect(find.text('Correct'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('quiz-next')));
+    await tester.pump();
+
+    expect(find.byKey(const Key('quiz-results')), findsOneWidget);
+    expect(find.text('1 of 2 correct'), findsOneWidget);
+    expect(find.text('Answer: Second'), findsOneWidget);
+    expect(find.text('Answer: North'), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('quiz-retry')));
+    await tester.pump();
+    expect(find.text('Question 1 of 2'), findsOneWidget);
+    expect(find.text('That\'s right'), findsNothing);
+
+    // Leaving the quiz returns to the feed.
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('current-affairs-quiz-page')), findsNothing);
+    expect(find.text('2 stories'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('shows no quiz row on a day without a quiz', (tester) async {
+    await pumpScreen(tester, feed: feedWithDay());
+    expect(find.byKey(const Key('current-affairs-quiz-row')), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('current-affairs-day-2026-12-02')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
+
+    expect(find.text('Yesterday story'), findsOneWidget);
+    expect(find.byKey(const Key('current-affairs-quiz-row')), findsNothing);
+    expect(find.byKey(const Key('current-affairs-quiz-cta')), findsNothing);
   });
 
   testWidgets('truthfully renders an empty published feed', (tester) async {
@@ -368,11 +491,7 @@ void main() {
   testWidgets('centers a readable column on a landscape tablet', (
     tester,
   ) async {
-    await pumpScreen(
-      tester,
-      size: const Size(1180, 820),
-      feed: feedWithDay(),
-    );
+    await pumpScreen(tester, size: const Size(1180, 820), feed: feedWithDay());
 
     final header = tester.getRect(
       find.byKey(const Key('current-affairs-header')),
