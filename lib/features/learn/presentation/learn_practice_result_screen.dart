@@ -40,12 +40,11 @@ class LearnPracticeResultScreen extends ConsumerWidget {
       final next = index >= 0 && index + 1 < topics.length
           ? topics[index + 1]
           : null;
-      title = standalone.titleFor(language);
-      allTopicsPath = standalone.submoduleId == upscLearnSubmoduleId
-          ? '/learn'
-          : '/learn-submodule?id=${Uri.encodeQueryComponent(standalone.submoduleId)}';
+      title = standalone.title;
+      allTopicsPath =
+          '/learn-subject?id=english&view=practice';
       nextTopicId = next?.id;
-      nextTopicTitle = next?.titleFor(language);
+      nextTopicTitle = next?.title;
     } else {
       var index = subject.lessons.indexWhere((lesson) => lesson.id == topicId);
       if (index < 0) index = 0;
@@ -54,7 +53,7 @@ class LearnPracticeResultScreen extends ConsumerWidget {
           ? subject.lessons[index + 1]
           : null;
       title = lesson.title;
-      allTopicsPath = '/learn-submodule?id=gk-polity';
+      allTopicsPath = '/learn-subject?id=polity&view=practice';
       nextTopicId = next?.id;
       nextTopicTitle = next?.title;
     }

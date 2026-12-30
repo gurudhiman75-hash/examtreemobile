@@ -18,11 +18,9 @@ import '../features/exams/presentation/exam_details_screen.dart';
 import '../features/exams/presentation/exams_screen.dart';
 import '../features/home/presentation/home_screen.dart';
 import '../features/home/presentation/mobile_test_series_detail_screen.dart';
-import '../features/learn/presentation/learn_course_screen.dart';
-import '../features/learn/presentation/learn_module_screen.dart';
 import '../features/learn/presentation/learn_practice_result_screen.dart';
 import '../features/learn/presentation/learn_practice_screen.dart';
-import '../features/learn/presentation/learn_submodule_screen.dart';
+import '../features/learn/presentation/learn_subject_screen.dart';
 import '../features/learn/presentation/learn_lesson_screen.dart';
 import '../features/learn/presentation/learn_screen.dart';
 import '../features/learn/presentation/learning_resource_detail_screen.dart';
@@ -506,18 +504,24 @@ final goRouterProvider = Provider<GoRouter>((ref) {
             QuickRevisionScreen(minutes: _quickRevisionMinutes(state.uri)),
       ),
       GoRoute(
-        path: '/learn-module',
+        path: '/learn-subject',
         parentNavigatorKey: _rootNavigatorKey,
-        builder: (context, state) => LearnModuleScreen(
-          moduleId: state.uri.queryParameters['module'] ?? '',
+        builder: (context, state) => LearnSubjectScreen(
+          subjectId: state.uri.queryParameters['id'] ?? '',
+          startWithPractice: state.uri.queryParameters['view'] == 'practice',
         ),
       ),
+      // Addresses used before the subject-first redesign. Saved notifications
+      // and promotions may still point at them.
+      GoRoute(path: '/learn-module', redirect: (context, state) => '/learn'),
       GoRoute(
         path: '/learn-submodule',
-        parentNavigatorKey: _rootNavigatorKey,
-        builder: (context, state) => LearnSubmoduleScreen(
-          submoduleId: state.uri.queryParameters['id'] ?? '',
-        ),
+        redirect: (context, state) =>
+            switch (state.uri.queryParameters['id']) {
+              'gk-polity' => '/learn-subject?id=polity',
+              'english-vocabulary' => '/learn-subject?id=english',
+              _ => '/learn',
+            },
       ),
       GoRoute(
         path: '/learn-practice',
@@ -539,10 +543,10 @@ final goRouterProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: '/learn-course',
-        parentNavigatorKey: _rootNavigatorKey,
-        builder: (context, state) => LearnCourseScreen(
-          subjectCode: state.uri.queryParameters['subject'] ?? '',
-        ),
+        redirect: (context, state) =>
+            state.uri.queryParameters['subject']?.toUpperCase() == 'POL'
+                ? '/learn-subject?id=polity'
+                : '/learn',
       ),
       GoRoute(
         path: '/learn-lesson',

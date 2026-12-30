@@ -7,14 +7,20 @@ class LearnUiCopy {
     required this.examFocus,
     required this.quickRevision,
     required this.practiceThisTopic,
-    required this.practicePending,
     required this.unavailable,
     required this.comingNext,
     required this.minutes,
-    required this.studyBySubject,
-    required this.studyBySubjectSubtitle,
-    required this.lessonsReady,
-    required this.lessonsMapped,
+    required this.notes,
+    required this.practice,
+    required this.start,
+    required this.resume,
+    required this.done,
+    required this.comingSoon,
+    required this.notesAndPractice,
+    required this.generalKnowledge,
+    required this.aptitudeAndLanguage,
+    required this.answeredOf,
+    required this.minuteCount,
   });
 
   final String learn;
@@ -22,66 +28,86 @@ class LearnUiCopy {
   final String examFocus;
   final String quickRevision;
   final String practiceThisTopic;
-  final String practicePending;
   final String unavailable;
   final String comingNext;
   final String minutes;
-  final String studyBySubject;
-  final String studyBySubjectSubtitle;
-  final String lessonsReady;
-  final String lessonsMapped;
+  final String notes;
+  final String practice;
+  final String start;
+  final String resume;
+  final String done;
+  final String comingSoon;
+  final String notesAndPractice;
+  final String generalKnowledge;
+  final String aptitudeAndLanguage;
+
+  /// "12 of 20" – answered questions out of the set.
+  final String Function(int answered, int total) answeredOf;
+  final String Function(int minutes) minuteCount;
 }
 
 LearnUiCopy learnUiCopy(QuestionLanguage language) => switch (language) {
-      QuestionLanguage.english => const LearnUiCopy(
+      QuestionLanguage.english => LearnUiCopy(
           learn: 'Learn',
           lessons: 'Lessons',
           examFocus: 'Exam focus',
           quickRevision: 'Quick revision',
-          practiceThisTopic: 'Practice this topic',
-          practicePending:
-              'Lesson-level Question Studio mapping is prepared. Practice launch will be connected in the next integration pass.',
+          practiceThisTopic: 'Practice this chapter',
           unavailable: 'This lesson is not available yet.',
           comingNext: 'Coming next',
           minutes: 'min',
-          studyBySubject: 'Study by subject',
-          studyBySubjectSubtitle:
-              'Short exam-focused lessons with quick revision and practice mapping.',
-          lessonsReady: 'lessons ready',
-          lessonsMapped: 'mapped',
+          notes: 'Notes',
+          practice: 'Practice',
+          start: 'Start',
+          resume: 'Resume',
+          done: 'Done',
+          comingSoon: 'Coming soon',
+          notesAndPractice: 'Notes, practice',
+          generalKnowledge: 'General knowledge',
+          aptitudeAndLanguage: 'Aptitude and language',
+          answeredOf: (answered, total) => '$answered of $total',
+          minuteCount: (minutes) => '$minutes min',
         ),
-      QuestionLanguage.hindi => const LearnUiCopy(
+      QuestionLanguage.hindi => LearnUiCopy(
           learn: 'सीखें',
           lessons: 'पाठ',
           examFocus: 'परीक्षा में क्या महत्वपूर्ण है',
           quickRevision: 'त्वरित पुनरावृत्ति',
-          practiceThisTopic: 'इस विषय का अभ्यास करें',
-          practicePending:
-              'इस पाठ की Question Studio मैपिंग तैयार है। अभ्यास शुरू करने की सुविधा अगले एकीकरण चरण में जोड़ी जाएगी।',
+          practiceThisTopic: 'इस अध्याय का अभ्यास करें',
           unavailable: 'यह पाठ अभी उपलब्ध नहीं है।',
           comingNext: 'आगे आएगा',
           minutes: 'मिनट',
-          studyBySubject: 'विषय के अनुसार पढ़ें',
-          studyBySubjectSubtitle:
-              'संक्षिप्त परीक्षा-केंद्रित पाठ, त्वरित पुनरावृत्ति और अभ्यास मैपिंग के साथ।',
-          lessonsReady: 'पाठ तैयार',
-          lessonsMapped: 'मैप किए गए',
+          notes: 'नोट्स',
+          practice: 'अभ्यास',
+          start: 'शुरू करें',
+          resume: 'जारी रखें',
+          done: 'पूरा',
+          comingSoon: 'जल्द आ रहा है',
+          notesAndPractice: 'नोट्स, अभ्यास',
+          generalKnowledge: 'सामान्य ज्ञान',
+          aptitudeAndLanguage: 'गणित, तर्क और भाषा',
+          answeredOf: (answered, total) => '$total में से $answered',
+          minuteCount: (minutes) => '$minutes मिनट',
         ),
-      QuestionLanguage.punjabi => const LearnUiCopy(
+      QuestionLanguage.punjabi => LearnUiCopy(
           learn: 'ਸਿੱਖੋ',
           lessons: 'ਪਾਠ',
           examFocus: 'ਪ੍ਰੀਖਿਆ ਲਈ ਮਹੱਤਵਪੂਰਨ',
           quickRevision: 'ਤੁਰੰਤ ਦੁਹਰਾਈ',
-          practiceThisTopic: 'ਇਸ ਵਿਸ਼ੇ ਦਾ ਅਭਿਆਸ ਕਰੋ',
-          practicePending:
-              'ਇਸ ਪਾਠ ਦੀ Question Studio ਮੈਪਿੰਗ ਤਿਆਰ ਹੈ। ਅਭਿਆਸ ਸ਼ੁਰੂ ਕਰਨ ਦੀ ਸੁਵਿਧਾ ਅਗਲੇ ਇੰਟੀਗ੍ਰੇਸ਼ਨ ਪੜਾਅ ਵਿੱਚ ਜੋੜੀ ਜਾਵੇਗੀ।',
+          practiceThisTopic: 'ਇਸ ਅਧਿਆਇ ਦਾ ਅਭਿਆਸ ਕਰੋ',
           unavailable: 'ਇਹ ਪਾਠ ਹਾਲੇ ਉਪਲਬਧ ਨਹੀਂ ਹੈ।',
           comingNext: 'ਅੱਗੇ ਆਵੇਗਾ',
           minutes: 'ਮਿੰਟ',
-          studyBySubject: 'ਵਿਸ਼ੇ ਅਨੁਸਾਰ ਪੜ੍ਹੋ',
-          studyBySubjectSubtitle:
-              'ਛੋਟੇ, ਪ੍ਰੀਖਿਆ-ਕੇਂਦਰਿਤ ਪਾਠ, ਤੁਰੰਤ ਦੁਹਰਾਈ ਅਤੇ ਅਭਿਆਸ ਮੈਪਿੰਗ ਦੇ ਨਾਲ।',
-          lessonsReady: 'ਪਾਠ ਤਿਆਰ',
-          lessonsMapped: 'ਮੈਪ ਕੀਤੇ',
+          notes: 'ਨੋਟਸ',
+          practice: 'ਅਭਿਆਸ',
+          start: 'ਸ਼ੁਰੂ ਕਰੋ',
+          resume: 'ਜਾਰੀ ਰੱਖੋ',
+          done: 'ਪੂਰਾ',
+          comingSoon: 'ਛੇਤੀ ਆ ਰਿਹਾ ਹੈ',
+          notesAndPractice: 'ਨੋਟਸ, ਅਭਿਆਸ',
+          generalKnowledge: 'ਆਮ ਗਿਆਨ',
+          aptitudeAndLanguage: 'ਗਣਿਤ, ਤਰਕ ਅਤੇ ਭਾਸ਼ਾ',
+          answeredOf: (answered, total) => '$total ਵਿੱਚੋਂ $answered',
+          minuteCount: (minutes) => '$minutes ਮਿੰਟ',
         ),
     };

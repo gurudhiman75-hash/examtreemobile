@@ -49,7 +49,7 @@ void main() {
     );
     expect(
       learnUiCopy(QuestionLanguage.punjabi).practiceThisTopic,
-      'ਇਸ ਵਿਸ਼ੇ ਦਾ ਅਭਿਆਸ ਕਰੋ',
+      'ਇਸ ਅਧਿਆਇ ਦਾ ਅਭਿਆਸ ਕਰੋ',
     );
   });
 }

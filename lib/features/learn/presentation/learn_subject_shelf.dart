@@ -1,0 +1,333 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+
+import '../../preferences/domain/question_language.dart';
+import '../../preferences/presentation/providers/question_language_providers.dart';
+import '../data/learn_practice_catalog.dart';
+import '../data/learn_subject_catalog.dart';
+import '../data/polity_learn_localizations.dart';
+import '../domain/learn_practice_models.dart';
+import '../domain/learn_ui_copy.dart';
+import 'learn_style.dart';
+import 'providers/learn_practice_providers.dart';
+
+export 'learn_style.dart' show learnPageColor;
+
+/// The practice set the student left unfinished most recently. Hidden when
+/// there is nothing to resume.
+class LearnResumeCard extends ConsumerWidget {
+  const LearnResumeCard({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final language =
+        ref.watch(questionLanguageProvider).value ?? QuestionLanguage.english;
+    final progress =
+        ref.watch(learnPracticeProgressListProvider).value ??
+        const <LearnPracticeProgress>[];
+    LearnPracticeProgress? latest;
+    for (final item in progress) {
+      if (item.status == LearnPracticeStatus.inProgress &&
+          item.totalQuestions > 0) {
+        latest = item;
+        break;
+      }
+    }
+    if (latest == null) return const SizedBox.shrink();
+
+    final topicId = latest.topicId;
+    final english = learnPracticeTopicById(topicId);
+    var title = english?.title;
+    if (title == null) {
+      for (final lesson in polityLearnSubjectFor(language).lessons) {
+        if (lesson.id == topicId) title = lesson.title;
+      }
+    }
+    if (title == null) return const SizedBox.shrink();
+
+    final copy = learnUiCopy(language);
+    final subject = english == null
+        ? learnGeneralKnowledgeSubjects.first
+        : learnAptitudeSubjects.first;
+    final current = latest.currentQuestion.clamp(0, latest.totalQuestions);
+
+    final details = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          subject.name.of(language),
+          style: const TextStyle(
+            color: Color(0xFFC9D3E0),
+            fontSize: 12,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+        const SizedBox(height: 3),
+        Text(
+          title,
+          style: const TextStyle(
+            color: Colors.white,
+            fontSize: 18,
+            fontWeight: FontWeight.w800,
+          ),
+        ),
+      ],
+    );
+    final bar = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          copy.answeredOf(current, latest.totalQuestions),
+          style: const TextStyle(
+            color: Color(0xFFDDE4EC),
+            fontSize: 13,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+        const SizedBox(height: 7),
+        ClipRRect(
+          borderRadius: BorderRadius.circular(3),
+          child: LinearProgressIndicator(
+            minHeight: 6,
+            value: current / latest.totalQuestions,
+            backgroundColor: const Color(0xFF34496A),
+            color: learnAmberColor,
+          ),
+        ),
+      ],
+    );
+    final button = FilledButton(
+      key: const Key('learn-resume'),
+      onPressed: () => openLearnPractice(context, ref, topicId),
+      style: FilledButton.styleFrom(
+        minimumSize: const Size(96, 46),
+        backgroundColor: learnAmberColor,
+        foregroundColor: learnInkColor,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+      ),
+      child: Text(
+        copy.resume,
+        style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800),
+      ),
+    );
+    final large = MediaQuery.textScalerOf(context).scale(1) > 1.3;
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 18),
+      child: Container(
+        key: const Key('learn-resume-card'),
+        width: double.infinity,
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          color: learnInkColor,
+          borderRadius: BorderRadius.circular(20),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            details,
+            const SizedBox(height: 12),
+            if (large) ...[
+              bar,
+              const SizedBox(height: 14),
+              button,
+            ] else
+              Row(
+                children: [
+                  Expanded(child: bar),
+                  const SizedBox(width: 14),
+                  button,
+                ],
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class LearnSubjectShelf extends ConsumerWidget {
+  const LearnSubjectShelf({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final language =
+        ref.watch(questionLanguageProvider).value ?? QuestionLanguage.english;
+    final copy = learnUiCopy(language);
+    return Column(
+      key: const Key('learn-subject-shelf'),
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _ShelfHeading(copy.generalKnowledge),
+        _TileGrid(
+          subjects: learnGeneralKnowledgeSubjects,
+          language: language,
+          copy: copy,
+        ),
+        const SizedBox(height: 18),
+        _ShelfHeading(copy.aptitudeAndLanguage),
+        _TileGrid(
+          subjects: learnAptitudeSubjects,
+          language: language,
+          copy: copy,
+        ),
+      ],
+    );
+  }
+}
+
+class _ShelfHeading extends StatelessWidget {
+  const _ShelfHeading(this.text);
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(bottom: 10),
+    child: Semantics(
+      header: true,
+      child: Text(
+        text,
+        style: const TextStyle(
+          color: learnTextColor,
+          fontSize: 17,
+          fontWeight: FontWeight.w800,
+        ),
+      ),
+    ),
+  );
+}
+
+class _TileGrid extends StatelessWidget {
+  const _TileGrid({
+    required this.subjects,
+    required this.language,
+    required this.copy,
+  });
+
+  final List<LearnSubjectTile> subjects;
+  final QuestionLanguage language;
+  final LearnUiCopy copy;
+
+  @override
+  Widget build(BuildContext context) {
+    final scale = MediaQuery.textScalerOf(context).scale(1);
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        // Three tiles need about 104 logical pixels each at normal text size.
+        final columns = (constraints.maxWidth / (104 * scale))
+            .floor()
+            .clamp(1, 6)
+            .toInt();
+        return Column(
+          children: [
+            for (var start = 0; start < subjects.length; start += columns) ...[
+              if (start > 0) const SizedBox(height: 10),
+              IntrinsicHeight(
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    for (var i = start; i < start + columns; i++) ...[
+                      if (i > start) const SizedBox(width: 10),
+                      Expanded(
+                        child: i < subjects.length
+                            ? _SubjectTile(
+                                subject: subjects[i],
+                                language: language,
+                                copy: copy,
+                              )
+                            : const SizedBox.shrink(),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ],
+          ],
+        );
+      },
+    );
+  }
+}
+
+class _SubjectTile extends StatelessWidget {
+  const _SubjectTile({
+    required this.subject,
+    required this.language,
+    required this.copy,
+  });
+
+  final LearnSubjectTile subject;
+  final QuestionLanguage language;
+  final LearnUiCopy copy;
+
+  @override
+  Widget build(BuildContext context) {
+    final open = subject.isOpen;
+    final radius = BorderRadius.circular(16);
+    return Semantics(
+      button: open,
+      enabled: open,
+      child: Material(
+        color: open ? Colors.white : Colors.transparent,
+        shape: RoundedRectangleBorder(
+          borderRadius: radius,
+          side: const BorderSide(color: learnLineColor),
+        ),
+        child: InkWell(
+          key: Key('learn-subject-${subject.id}'),
+          borderRadius: radius,
+          onTap: open
+              ? () => context.push('/learn-subject?id=${subject.id}')
+              : null,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 98),
+            child: Padding(
+              padding: const EdgeInsets.all(12),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Icon(
+                    subject.icon,
+                    size: 24,
+                    color: open ? learnInkColor : learnMutedColor,
+                  ),
+                  const SizedBox(height: 12),
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        subject.name.of(language),
+                        style: TextStyle(
+                          color: open ? learnTextColor : learnMutedColor,
+                          fontSize: 14,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      const SizedBox(height: 1),
+                      Text(
+                        switch (subject.content) {
+                          LearnSubjectContent.notesAndPractice =>
+                            copy.notesAndPractice,
+                          LearnSubjectContent.practice => copy.practice,
+                          LearnSubjectContent.comingSoon => copy.comingSoon,
+                        },
+                        style: const TextStyle(
+                          color: learnMutedColor,
+                          fontSize: 11,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}

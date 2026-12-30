@@ -16,7 +16,7 @@ import '../../promotions/presentation/widgets/promotion_carousel.dart';
 import '../domain/learning_resource.dart';
 import 'learn_screen_v3.dart' as standard;
 import 'providers/learning_resources_providers.dart';
-import 'learn_modules_section.dart';
+import 'learn_subject_shelf.dart';
 import '../../../l10n/l10n.dart';
 
 /// Keeps Learn V3's compact visual rails at normal text sizes and switches to
@@ -55,269 +55,144 @@ class LearnScreen extends ConsumerWidget {
     final resources = resourcesAsync.value ?? const <LearningResourceSummary>[];
     final freeTests = freeTestsAsync.value ?? const <Exam>[];
     final hasContent = resources.isNotEmpty || freeTests.isNotEmpty;
-    final initialLoading = !hasContent &&
-        (resourcesAsync.isLoading || freeTestsAsync.isLoading);
+    final initialLoading =
+        !hasContent && (resourcesAsync.isLoading || freeTestsAsync.isLoading);
     final hasError = resourcesAsync.hasError || freeTestsAsync.hasError;
 
     final currentAffairs = resources
-        .where((item) => item.category == LearningResourceCategory.currentAffairs)
+        .where(
+          (item) => item.category == LearningResourceCategory.currentAffairs,
+        )
         .toList(growable: false);
     final notes = resources
-        .where((item) => item.category != LearningResourceCategory.currentAffairs)
+        .where(
+          (item) => item.category != LearningResourceCategory.currentAffairs,
+        )
         .toList(growable: false);
 
-    return SafeArea(
-      child: RefreshIndicator(
-        onRefresh: () => _refresh(ref),
-        child: CustomScrollView(
-          physics: const AlwaysScrollableScrollPhysics(),
-          slivers: [
-            SliverPadding(
-              padding: const EdgeInsets.fromLTRB(
-                10,
-                AppSpacing.sm,
-                10,
-                AppSpacing.xxl,
-              ),
-              sliver: SliverList.list(
-                children: [
-                  _AccessibleIntro(
-                    currentAffairsCount: currentAffairs.length,
-                    notesCount: notes.length,
-                    freeTestsCount: freeTests.length,
-                  ),
-                  const SizedBox(height: AppSpacing.md),
-                  const PromotionPlacementView(
-                    placement: PromotionPlacement.learn,
-                    compact: true,
-                  ),
-                  const SizedBox(height: AppSpacing.xl),
-                  const LearnModulesSection(),
-                  const SizedBox(height: AppSpacing.xl),
-                  const MobilePlannedContentSection(slotKey: 'learn_featured'),
-                  if (initialLoading)
-                    const _AccessibleLoading()
-                  else if (!hasContent)
-                    _AccessibleEmpty(
-                      hasError: hasError,
-                      onRetry: () => _refresh(ref),
-                    )
-                  else ...[
-                    if (currentAffairs.isNotEmpty) ...[
-                      _Heading(
-                        title: context.l10n.learnCurrentAffairs,
-                        subtitle: context.l10n.learnCurrentAffairsSubtitle,
-                      ),
-                      const SizedBox(height: AppSpacing.sm),
-                      Column(
-                        key: const Key('learn-current-affairs'),
-                        children: [
-                          for (var index = 0;
-                              index < currentAffairs.length;
-                              index++) ...[
-                            _AccessibleResourceCard(
-                              resource: currentAffairs[index],
-                              featured: true,
-                            ),
-                            if (index != currentAffairs.length - 1)
-                              const SizedBox(height: AppSpacing.sm),
-                          ],
-                        ],
-                      ),
-                      const SizedBox(height: AppSpacing.xl),
-                    ],
-                    if (freeTests.isNotEmpty) ...[
-                      _Heading(
-                        title: context.l10n.learnFreePractice,
-                        subtitle: context.l10n.learnFreePracticeSubtitle,
-                      ),
-                      const SizedBox(height: AppSpacing.sm),
-                      Column(
-                        key: const Key('learn-free-practice'),
-                        children: [
-                          for (var index = 0; index < freeTests.length; index++) ...[
-                            _AccessibleTestCard(exam: freeTests[index]),
-                            if (index != freeTests.length - 1)
-                              const SizedBox(height: AppSpacing.sm),
-                          ],
-                        ],
-                      ),
-                      Align(
-                        alignment: Alignment.centerLeft,
-                        child: TextButton.icon(
-                          onPressed: () => context.go('/exams'),
-                          icon: const Icon(Icons.arrow_forward_rounded),
-                          label: Text(context.l10n.learnAllTests),
+    return ColoredBox(
+      color: learnPageColor,
+      child: SafeArea(
+        child: RefreshIndicator(
+          onRefresh: () => _refresh(ref),
+          child: CustomScrollView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            slivers: [
+              SliverPadding(
+                padding: const EdgeInsets.fromLTRB(
+                  10,
+                  AppSpacing.sm,
+                  10,
+                  AppSpacing.xxl,
+                ),
+                sliver: SliverList.list(
+                  children: [
+                    const LearnResumeCard(),
+                    const PromotionPlacementView(
+                      placement: PromotionPlacement.learn,
+                      compact: true,
+                    ),
+                    const LearnSubjectShelf(),
+                    const SizedBox(height: AppSpacing.xl),
+                    const MobilePlannedContentSection(
+                      slotKey: 'learn_featured',
+                    ),
+                    if (initialLoading)
+                      const _AccessibleLoading()
+                    else if (!hasContent)
+                      _AccessibleEmpty(
+                        hasError: hasError,
+                        onRetry: () => _refresh(ref),
+                      )
+                    else ...[
+                      if (currentAffairs.isNotEmpty) ...[
+                        _Heading(
+                          title: context.l10n.learnCurrentAffairs,
+                          subtitle: context.l10n.learnCurrentAffairsSubtitle,
                         ),
-                      ),
-                      const SizedBox(height: AppSpacing.xl),
-                    ],
-                    if (notes.isNotEmpty) ...[
-                      _Heading(
-                        title: context.l10n.learnNotes,
-                        subtitle: context.l10n.learnNotesSubtitle,
-                      ),
-                      const SizedBox(height: AppSpacing.sm),
-                      Column(
-                        key: const Key('learn-notes-pdfs'),
-                        children: [
-                          for (var index = 0; index < notes.length; index++) ...[
-                            _AccessibleResourceCard(resource: notes[index]),
-                            if (index != notes.length - 1)
-                              const SizedBox(height: AppSpacing.sm),
+                        const SizedBox(height: AppSpacing.sm),
+                        Column(
+                          key: const Key('learn-current-affairs'),
+                          children: [
+                            for (
+                              var index = 0;
+                              index < currentAffairs.length;
+                              index++
+                            ) ...[
+                              _AccessibleResourceCard(
+                                resource: currentAffairs[index],
+                                featured: true,
+                              ),
+                              if (index != currentAffairs.length - 1)
+                                const SizedBox(height: AppSpacing.sm),
+                            ],
                           ],
-                        ],
-                      ),
-                    ],
-                    if (hasError) ...[
-                      const SizedBox(height: AppSpacing.lg),
-                      _AccessibleNotice(onRetry: () => _refresh(ref)),
+                        ),
+                        const SizedBox(height: AppSpacing.xl),
+                      ],
+                      if (freeTests.isNotEmpty) ...[
+                        _Heading(
+                          title: context.l10n.learnFreePractice,
+                          subtitle: context.l10n.learnFreePracticeSubtitle,
+                        ),
+                        const SizedBox(height: AppSpacing.sm),
+                        Column(
+                          key: const Key('learn-free-practice'),
+                          children: [
+                            for (
+                              var index = 0;
+                              index < freeTests.length;
+                              index++
+                            ) ...[
+                              _AccessibleTestCard(exam: freeTests[index]),
+                              if (index != freeTests.length - 1)
+                                const SizedBox(height: AppSpacing.sm),
+                            ],
+                          ],
+                        ),
+                        Align(
+                          alignment: Alignment.centerLeft,
+                          child: TextButton.icon(
+                            onPressed: () => context.go('/exams'),
+                            icon: const Icon(Icons.arrow_forward_rounded),
+                            label: Text(context.l10n.learnAllTests),
+                          ),
+                        ),
+                        const SizedBox(height: AppSpacing.xl),
+                      ],
+                      if (notes.isNotEmpty) ...[
+                        _Heading(
+                          title: context.l10n.learnNotes,
+                          subtitle: context.l10n.learnNotesSubtitle,
+                        ),
+                        const SizedBox(height: AppSpacing.sm),
+                        Column(
+                          key: const Key('learn-notes-pdfs'),
+                          children: [
+                            for (
+                              var index = 0;
+                              index < notes.length;
+                              index++
+                            ) ...[
+                              _AccessibleResourceCard(resource: notes[index]),
+                              if (index != notes.length - 1)
+                                const SizedBox(height: AppSpacing.sm),
+                            ],
+                          ],
+                        ),
+                      ],
+                      if (hasError) ...[
+                        const SizedBox(height: AppSpacing.lg),
+                        _AccessibleNotice(onRetry: () => _refresh(ref)),
+                      ],
                     ],
                   ],
-                ],
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
-    );
-  }
-}
-
-class _AccessibleIntro extends StatelessWidget {
-  const _AccessibleIntro({
-    required this.currentAffairsCount,
-    required this.notesCount,
-    required this.freeTestsCount,
-  });
-
-  final int currentAffairsCount;
-  final int notesCount;
-  final int freeTestsCount;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Container(
-      key: const Key('learn-hero'),
-      padding: const EdgeInsets.fromLTRB(16, 15, 16, 16),
-      decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          colors: [
-            Color(0xFF031B3A),
-            Color(0xFF063A70),
-            Color(0xFF0B5D96),
-          ],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
-        borderRadius: BorderRadius.circular(24),
-        boxShadow: [
-          BoxShadow(
-            color: const Color(0xFF062D5C).withValues(alpha: .14),
-            blurRadius: 22,
-            offset: const Offset(0, 9),
-          ),
-        ],
-      ),
-      child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          'YOUR LEARNING SPACE',
-          style: theme.textTheme.labelSmall?.copyWith(
-            color: const Color(0xFFFFD36B),
-            fontWeight: FontWeight.w900,
-            letterSpacing: .8,
-          ),
-        ),
-        const SizedBox(height: AppSpacing.sm),
-        Text(
-          context.l10n.learnHeroTitle,
-          style: theme.textTheme.headlineSmall?.copyWith(
-            color: Colors.white,
-            fontWeight: FontWeight.w900,
-            letterSpacing: -.4,
-          ),
-        ),
-        const SizedBox(height: AppSpacing.sm),
-        Text(
-          context.l10n.learnHeroBody,
-          style: theme.textTheme.bodyMedium?.copyWith(
-            color: Colors.white.withValues(alpha: .78),
-            height: 1.45,
-          ),
-        ),
-        const SizedBox(height: AppSpacing.md),
-        _AccessibleStat(
-          value: currentAffairsCount,
-          label: 'updates',
-          icon: Icons.newspaper_rounded,
-          background: AppColors.skyContainer,
-          foreground: AppColors.onSkyContainer,
-        ),
-        const SizedBox(height: AppSpacing.sm),
-        _AccessibleStat(
-          value: notesCount,
-          label: 'notes',
-          icon: Icons.menu_book_rounded,
-          background: AppColors.tertiaryContainer,
-          foreground: AppColors.onTertiaryContainer,
-        ),
-        const SizedBox(height: AppSpacing.sm),
-        _AccessibleStat(
-          value: freeTestsCount,
-          label: 'free tests',
-          icon: Icons.task_alt_rounded,
-          background: AppColors.mintContainer,
-          foreground: AppColors.onMintContainer,
-        ),
-      ],
-      ),
-    );
-  }
-}
-
-class _AccessibleStat extends StatelessWidget {
-  const _AccessibleStat({
-    required this.value,
-    required this.label,
-    required this.icon,
-    required this.background,
-    required this.foreground,
-  });
-
-  final int value;
-  final String label;
-  final IconData icon;
-  final Color background;
-  final Color foreground;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Row(
-      children: [
-        Container(
-          width: 42,
-          height: 42,
-          decoration: BoxDecoration(
-            color: background,
-            borderRadius: BorderRadius.circular(14),
-          ),
-          child: Icon(icon, color: foreground),
-        ),
-        const SizedBox(width: AppSpacing.md),
-        Expanded(
-          child: Text(
-            '$value $label',
-            style: theme.textTheme.titleMedium?.copyWith(
-              color: Colors.white,
-              fontWeight: FontWeight.w800,
-            ),
-          ),
-        ),
-      ],
     );
   }
 }
@@ -375,13 +250,13 @@ class _AccessibleResourceCard extends StatelessWidget {
     final iconBackground = featured
         ? Colors.white.withValues(alpha: 0.78)
         : formula
-            ? AppColors.amberContainer
-            : AppColors.tertiaryContainer;
+        ? AppColors.amberContainer
+        : AppColors.tertiaryContainer;
     final iconColor = featured
         ? AppColors.sky
         : formula
-            ? AppColors.onAmberContainer
-            : AppColors.onTertiaryContainer;
+        ? AppColors.onAmberContainer
+        : AppColors.onTertiaryContainer;
 
     return Material(
       color: Colors.transparent,
@@ -390,9 +265,7 @@ class _AccessibleResourceCard extends StatelessWidget {
           color: background,
           borderRadius: BorderRadius.circular(20),
           border: Border.all(
-            color: featured
-                ? const Color(0xFFD9EAF7)
-                : const Color(0xFFE3E9F1),
+            color: featured ? const Color(0xFFD9EAF7) : const Color(0xFFE3E9F1),
           ),
         ),
         child: InkWell(
@@ -414,8 +287,8 @@ class _AccessibleResourceCard extends StatelessWidget {
                     featured
                         ? Icons.newspaper_rounded
                         : formula
-                            ? Icons.functions_rounded
-                            : Icons.menu_book_rounded,
+                        ? Icons.functions_rounded
+                        : Icons.menu_book_rounded,
                     color: iconColor,
                   ),
                 ),
@@ -430,7 +303,8 @@ class _AccessibleResourceCard extends StatelessWidget {
                           : context.l10n.learnArticle,
                     ),
                     _Badge(label: resource.languageCode.toUpperCase()),
-                    if (date != null) _Badge(label: formatDayMonth(context, date.toLocal())),
+                    if (date != null)
+                      _Badge(label: formatDayMonth(context, date.toLocal())),
                   ],
                 ),
                 const SizedBox(height: AppSpacing.md),
@@ -551,9 +425,9 @@ class _Badge extends StatelessWidget {
       ),
       child: Text(
         label,
-        style: Theme.of(context).textTheme.labelSmall?.copyWith(
-              fontWeight: FontWeight.w800,
-            ),
+        style: Theme.of(
+          context,
+        ).textTheme.labelSmall?.copyWith(fontWeight: FontWeight.w800),
       ),
     );
   }
@@ -658,17 +532,13 @@ Future<void> _openResource(
     return;
   }
   if (!context.mounted) return;
-  ScaffoldMessenger.of(context).showSnackBar(
-    SnackBar(content: Text(context.l10n.learnOpenFailed)),
-  );
+  ScaffoldMessenger.of(
+    context,
+  ).showSnackBar(SnackBar(content: Text(context.l10n.learnOpenFailed)));
 }
 
-String _resourceTarget(
-  BuildContext context,
-  LearningResourceSummary resource,
-) {
+String _resourceTarget(BuildContext context, LearningResourceSummary resource) {
   if (resource.isGeneral) return context.l10n.resultsAllExams;
   if (resource.exams.isEmpty) return context.l10n.learnSelectedExams;
   return resource.exams.take(2).map((exam) => exam.name).join(' · ');
 }
-
