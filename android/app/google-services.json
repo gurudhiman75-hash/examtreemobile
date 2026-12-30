@@ -70,6 +70,22 @@
           }
         },
         {
+          "client_id": "1083299267005-gk6ug1sseorphu08oo2jjg4mbm0ckjar.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.examtree.examtree",
+            "certificate_hash": "894cf4b06816d3d0b32d1dd4e7f1e2cd1272a474"
+          }
+        },
+        {
+          "client_id": "1083299267005-htqqchahp5didp2gtuhg04jiqunbralq.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.examtree.examtree",
+            "certificate_hash": "0406c15ea70fc4b7f718e6bd0495aaf88b82fdfb"
+          }
+        },
+        {
           "client_id": "1083299267005-ps0kb81db9n09co3tivoosnm4lgan12i.apps.googleusercontent.com",
           "client_type": 1,
           "android_info": {

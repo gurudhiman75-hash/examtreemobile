@@ -259,7 +259,7 @@ final goRouterProvider = Provider<GoRouter>((ref) {
                 path: '/current-affairs',
                 builder: (context, state) => const RegisteredMobilePageScreen(
                   slug: 'current-affairs',
-                  nativeChild: CurrentAffairsScreen(),
+                  nativeChild: CurrentAffairsHub(),
                 ),
               ),
             ],
