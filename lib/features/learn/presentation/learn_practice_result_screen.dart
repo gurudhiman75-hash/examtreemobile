@@ -40,11 +40,12 @@ class LearnPracticeResultScreen extends ConsumerWidget {
       final next = index >= 0 && index + 1 < topics.length
           ? topics[index + 1]
           : null;
-      title = standalone.title;
-      allTopicsPath =
-          '/learn-submodule?id=${Uri.encodeQueryComponent(standalone.submoduleId)}';
+      title = standalone.titleFor(language);
+      allTopicsPath = standalone.submoduleId == upscLearnSubmoduleId
+          ? '/learn'
+          : '/learn-submodule?id=${Uri.encodeQueryComponent(standalone.submoduleId)}';
       nextTopicId = next?.id;
-      nextTopicTitle = next?.title;
+      nextTopicTitle = next?.titleFor(language);
     } else {
       var index = subject.lessons.indexWhere((lesson) => lesson.id == topicId);
       if (index < 0) index = 0;
