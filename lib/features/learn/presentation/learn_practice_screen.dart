@@ -39,7 +39,7 @@ class LearnPracticeScreen extends ConsumerWidget {
       }
     }
 
-    final title = standaloneTopic?.title ?? lesson?.title;
+    final title = standaloneTopic?.titleFor(language) ?? lesson?.title;
     final target = standaloneTopic?.questionTarget ?? 20;
     final practiceTags =
         standaloneTopic?.practiceTags ?? lesson?.practiceTags ?? const <String>[];
@@ -427,10 +427,17 @@ class _LearnPracticeRunnerState extends ConsumerState<_LearnPracticeRunner> {
                   child: Text(
                     question.text,
                     key: const Key('learn-practice-question'),
-                    style: theme.textTheme.titleLarge?.copyWith(
+                    // Statement questions run to several lines, so they use a
+                    // lighter, smaller style than one-line questions.
+                    style: (question.text.contains('\n')
+                            ? theme.textTheme.titleMedium
+                            : theme.textTheme.titleLarge)
+                        ?.copyWith(
                       color: const Color(0xFF162A48),
-                      fontWeight: FontWeight.w800,
-                      height: 1.42,
+                      fontWeight: question.text.contains('\n')
+                          ? FontWeight.w600
+                          : FontWeight.w800,
+                      height: question.text.contains('\n') ? 1.55 : 1.42,
                       letterSpacing: -.15,
                     ),
                   ),

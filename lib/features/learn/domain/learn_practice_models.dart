@@ -1,3 +1,5 @@
+import '../../preferences/domain/question_language.dart';
+
 enum LearnModuleKind { quant, reasoning, english, gk }
 
 class LearnModuleDefinition {
@@ -43,6 +45,8 @@ class LearnPracticeTopic {
     required this.questionTarget,
     required this.practiceTags,
     this.available = true,
+    this.titleHi,
+    this.titlePa,
   });
 
   final String id;
@@ -52,6 +56,24 @@ class LearnPracticeTopic {
   final int questionTarget;
   final List<String> practiceTags;
   final bool available;
+  final String? titleHi;
+  final String? titlePa;
+
+  String titleFor(QuestionLanguage language) => switch (language) {
+        QuestionLanguage.english => title,
+        QuestionLanguage.hindi => titleHi ?? title,
+        QuestionLanguage.punjabi => titlePa ?? title,
+      };
+}
+
+/// A Learn section that the server switches on, such as UPSC & State PCS.
+class LearnRemoteSection {
+  const LearnRemoteSection({required this.id, required this.questionCounts});
+
+  final String id;
+
+  /// Topic id → number of questions available.
+  final Map<String, int> questionCounts;
 }
 
 enum LearnPracticeStatus { notStarted, inProgress, completed }

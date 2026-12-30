@@ -419,8 +419,12 @@ class _ContinueLearningCard extends ConsumerWidget {
         ref.watch(questionLanguageProvider).value ?? QuestionLanguage.english;
     final standalone = learnPracticeTopicById(resolvedLatest.topicId);
 
-    String title = standalone?.title ?? 'Continue learning';
-    String area = standalone != null ? 'English · Vocabulary' : 'GK · Polity';
+    String title = standalone?.titleFor(language) ?? 'Continue learning';
+    final area = standalone == null
+        ? 'GK · Polity'
+        : standalone.submoduleId == upscLearnSubmoduleId
+            ? 'UPSC & State PCS'
+            : 'English · Vocabulary';
 
     if (standalone == null) {
       final polity = polityLearnSubjectFor(language);

@@ -29,6 +29,12 @@ final learnPracticeQuestionRepositoryProvider =
   return ApiLearnPracticeQuestionRepository(ref.watch(apiClientProvider).dio);
 });
 
+final learnReleasedSectionsProvider =
+    FutureProvider<List<LearnRemoteSection>>((ref) {
+  return ApiLearnPracticeQuestionRepository(ref.watch(apiClientProvider).dio)
+      .loadReleasedSections();
+});
+
 class LearnPracticeRequest {
   const LearnPracticeRequest({
     required this.topicId,

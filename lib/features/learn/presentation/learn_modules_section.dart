@@ -28,6 +28,14 @@ class _LearnModulesSectionState extends ConsumerState<LearnModulesSection> {
     final language =
         ref.watch(questionLanguageProvider).value ?? QuestionLanguage.english;
     final polity = polityLearnSubjectFor(language);
+    LearnRemoteSection? upsc;
+    for (final section in ref.watch(learnReleasedSectionsProvider).value ??
+        const <LearnRemoteSection>[]) {
+      if (section.id == 'upsc' && section.questionCounts.isNotEmpty) {
+        upsc = section;
+      }
+    }
+    final subject = _subject == 'upsc' && upsc == null ? 'english' : _subject;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -35,23 +43,31 @@ class _LearnModulesSectionState extends ConsumerState<LearnModulesSection> {
         const _SectionIntro(),
         const SizedBox(height: 12),
         _SubjectSwitcher(
-          selected: _subject,
+          selected: subject,
+          showUpsc: upsc != null,
           onChanged: (value) => setState(() => _subject = value),
         ),
         const SizedBox(height: 14),
         AnimatedSwitcher(
           duration: const Duration(milliseconds: 180),
-          child: _subject == 'english'
-              ? _EnglishSubjectPanel(
-                  key: const ValueKey('learn-subject-english-panel'),
-                  progress: progress,
-                )
-              : _PolitySubjectPanel(
-                  key: const ValueKey('learn-subject-polity-panel'),
-                  title: polity.title,
-                  subtitle: polity.subtitle,
-                  lessons: polity.lessons,
-                ),
+          child: switch (subject) {
+            'english' => _EnglishSubjectPanel(
+                key: const ValueKey('learn-subject-english-panel'),
+                progress: progress,
+              ),
+            'upsc' => _UpscSubjectPanel(
+                key: const ValueKey('learn-subject-upsc-panel'),
+                section: upsc!,
+                language: language,
+                progress: progress,
+              ),
+            _ => _PolitySubjectPanel(
+                key: const ValueKey('learn-subject-polity-panel'),
+                title: polity.title,
+                subtitle: polity.subtitle,
+                lessons: polity.lessons,
+              ),
+          },
         ),
       ],
     );
@@ -91,10 +107,12 @@ class _SectionIntro extends StatelessWidget {
 class _SubjectSwitcher extends StatelessWidget {
   const _SubjectSwitcher({
     required this.selected,
+    required this.showUpsc,
     required this.onChanged,
   });
 
   final String selected;
+  final bool showUpsc;
   final ValueChanged<String> onChanged;
 
   @override
@@ -125,6 +143,15 @@ class _SubjectSwitcher extends StatelessWidget {
               onTap: () => onChanged('polity'),
             ),
           ),
+          if (showUpsc)
+            Expanded(
+              child: _SubjectSwitchButton(
+                key: const Key('learn-subject-upsc'),
+                label: 'UPSC',
+                selected: selected == 'upsc',
+                onTap: () => onChanged('upsc'),
+              ),
+            ),
         ],
       ),
     );
@@ -194,7 +221,7 @@ class _EnglishSubjectPanel extends StatelessWidget {
           child: Column(
             children: [
               for (var index = 0; index < vocabulary.length; index++) ...[
-                _EnglishTopicRow(
+                _PracticeTopicRow(
                   topic: vocabulary[index],
                   progress: _findProgress(progress, vocabulary[index].id),
                 ),
@@ -227,14 +254,79 @@ class _EnglishSubjectPanel extends StatelessWidget {
     );
   }
 
-  static LearnPracticeProgress? _findProgress(
-    List<LearnPracticeProgress> progress,
-    String topicId,
-  ) {
-    for (final item in progress) {
-      if (item.topicId == topicId) return item;
-    }
-    return null;
+}
+
+LearnPracticeProgress? _findProgress(
+  List<LearnPracticeProgress> progress,
+  String topicId,
+) {
+  for (final item in progress) {
+    if (item.topicId == topicId) return item;
+  }
+  return null;
+}
+
+class _UpscSubjectPanel extends StatelessWidget {
+  const _UpscSubjectPanel({
+    super.key,
+    required this.section,
+    required this.language,
+    required this.progress,
+  });
+
+  final LearnRemoteSection section;
+  final QuestionLanguage language;
+  final List<LearnPracticeProgress> progress;
+
+  @override
+  Widget build(BuildContext context) {
+    final topics = [
+      for (final topic in upscPracticeTopics)
+        if (section.questionCounts.containsKey(topic.id)) topic,
+    ];
+    final (title, subtitle) = switch (language) {
+      QuestionLanguage.english => (
+          'UPSC & State PCS',
+          'Statement-type questions at prelims level.',
+        ),
+      QuestionLanguage.hindi => (
+          'UPSC और राज्य PCS',
+          'प्रारंभिक परीक्षा स्तर के कथन आधारित प्रश्न।',
+        ),
+      QuestionLanguage.punjabi => (
+          'UPSC ਅਤੇ ਰਾਜ PCS',
+          'ਮੁੱਢਲੀ ਪ੍ਰੀਖਿਆ ਪੱਧਰ ਦੇ ਬਿਆਨਾਂ ਵਾਲੇ ਸਵਾਲ।',
+        ),
+    };
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _GroupHeader(
+          icon: Icons.workspace_premium_rounded,
+          title: title,
+          subtitle: subtitle,
+        ),
+        const SizedBox(height: 8),
+        Container(
+          key: const Key('learn-upsc-topics'),
+          decoration: _groupDecoration,
+          child: Column(
+            children: [
+              for (var index = 0; index < topics.length; index++) ...[
+                _PracticeTopicRow(
+                  topic: topics[index],
+                  title: topics[index].titleFor(language),
+                  questionCount: section.questionCounts[topics[index].id],
+                  progress: _findProgress(progress, topics[index].id),
+                ),
+                if (index != topics.length - 1) const _RowDivider(),
+              ],
+            ],
+          ),
+        ),
+      ],
+    );
   }
 }
 
@@ -278,13 +370,17 @@ class _PolitySubjectPanel extends StatelessWidget {
   }
 }
 
-class _EnglishTopicRow extends StatelessWidget {
-  const _EnglishTopicRow({
+class _PracticeTopicRow extends StatelessWidget {
+  const _PracticeTopicRow({
     required this.topic,
     required this.progress,
+    this.title,
+    this.questionCount,
   });
 
   final LearnPracticeTopic topic;
+  final String? title;
+  final int? questionCount;
   final LearnPracticeProgress? progress;
 
   @override
@@ -331,7 +427,7 @@ class _EnglishTopicRow extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    topic.title,
+                    title ?? topic.title,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
@@ -346,7 +442,9 @@ class _EnglishTopicRow extends StatelessWidget {
                         ? 'Completed'
                         : inProgress
                             ? 'In progress · $current/$target'
-                            : 'Not started · $target questions',
+                            : questionCount == null
+                                ? 'Not started · $target questions'
+                                : '$questionCount questions · sets of $target',
                     style: const TextStyle(
                       color: Color(0xFF697580),
                       fontSize: 11.5,
