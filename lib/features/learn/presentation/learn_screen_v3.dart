@@ -13,15 +13,9 @@ import '../../exams/presentation/providers/exam_providers.dart';
 import '../../promotions/domain/promotion_campaign.dart';
 import '../../promotions/presentation/providers/promotion_providers.dart';
 import '../../promotions/presentation/widgets/promotion_carousel.dart';
-import '../../preferences/domain/question_language.dart';
-import '../../preferences/presentation/providers/question_language_providers.dart';
-import '../data/learn_practice_catalog.dart';
-import '../data/polity_learn_localizations.dart';
-import '../domain/learn_practice_models.dart';
-import 'providers/learn_practice_providers.dart';
 import '../domain/learning_resource.dart';
 import 'providers/learning_resources_providers.dart';
-import 'learn_modules_section.dart';
+import 'learn_subject_shelf.dart';
 
 class LearnScreen extends ConsumerWidget {
   const LearnScreen({super.key});
@@ -54,492 +48,104 @@ class LearnScreen extends ConsumerWidget {
     final resources = resourcesAsync.value ?? const <LearningResourceSummary>[];
     final freeTests = freeTestsAsync.value ?? const <Exam>[];
     final hasContent = resources.isNotEmpty || freeTests.isNotEmpty;
-    final initialLoading = !hasContent &&
-        (resourcesAsync.isLoading || freeTestsAsync.isLoading);
+    final initialLoading =
+        !hasContent && (resourcesAsync.isLoading || freeTestsAsync.isLoading);
     final hasError = resourcesAsync.hasError || freeTestsAsync.hasError;
 
     final currentAffairs = resources
-        .where((item) => item.category == LearningResourceCategory.currentAffairs)
+        .where(
+          (item) => item.category == LearningResourceCategory.currentAffairs,
+        )
         .toList(growable: false);
     final notes = resources
-        .where((item) => item.category != LearningResourceCategory.currentAffairs)
+        .where(
+          (item) => item.category != LearningResourceCategory.currentAffairs,
+        )
         .toList(growable: false);
 
     return ColoredBox(
-      color: const Color(0xFFF6F7F9),
+      color: learnPageColor,
       child: SafeArea(
-      child: RefreshIndicator(
-        onRefresh: () => _refresh(ref),
-        child: CustomScrollView(
-          physics: const AlwaysScrollableScrollPhysics(),
-          slivers: [
-            SliverPadding(
-              padding: const EdgeInsets.fromLTRB(
-                16,
-                AppSpacing.sm,
-                16,
-                AppSpacing.xxl,
-              ),
-              sliver: SliverList.list(
-                children: [
-                  _LearnIntro(
-                    currentAffairsCount: currentAffairs.length,
-                    notesCount: notes.length,
-                    freeTestsCount: freeTests.length,
-                  ),
-                  const SizedBox(height: AppSpacing.md),
-                  const PromotionPlacementView(
-                    placement: PromotionPlacement.learn,
-                    compact: true,
-                  ),
-                  const SizedBox(height: AppSpacing.lg),
-                  const _ContinueLearningCard(),
-                  const SizedBox(height: AppSpacing.xl),
-                  const LearnModulesSection(),
-                  const SizedBox(height: AppSpacing.xl),
-                  const MobilePlannedContentSection(slotKey: 'learn_featured'),
-                  if (initialLoading)
-                    const _LearnLoading()
-                  else if (!hasContent)
-                    _LearnEmpty(
-                      hasError: hasError,
-                      onRetry: () => _refresh(ref),
-                    )
-                  else ...[
-                    if (currentAffairs.isNotEmpty) ...[
-                      const _SectionHeading(
-                        title: 'Current affairs',
-                        subtitle: 'Fresh published updates for quick revision.',
-                      ),
-                      const SizedBox(height: AppSpacing.sm),
-                      _CurrentAffairsRail(
-                        key: const Key('learn-current-affairs'),
-                        resources: currentAffairs,
-                      ),
-                      const SizedBox(height: AppSpacing.xl),
-                    ],
-                    if (freeTests.isNotEmpty) ...[
-                      _SectionHeading(
-                        title: 'Free practice',
-                        subtitle: 'Turn reading into an immediate test session.',
-                        actionLabel: 'All tests',
-                        onAction: () => context.go('/exams'),
-                      ),
-                      const SizedBox(height: AppSpacing.sm),
-                      _FreePracticeRail(
-                        tests: freeTests.take(6).toList(growable: false),
-                      ),
-                      const SizedBox(height: AppSpacing.xl),
-                    ],
-                    if (notes.isNotEmpty) ...[
-                      const _SectionHeading(
-                        title: 'Notes & formula sheets',
-                        subtitle: 'Focused material published for your exams.',
-                      ),
-                      const SizedBox(height: AppSpacing.sm),
-                      _NotesList(
-                        key: const Key('learn-notes-pdfs'),
-                        resources: notes,
-                      ),
-                    ],
-                    if (hasError) ...[
-                      const SizedBox(height: AppSpacing.lg),
-                      _PartialFailureNotice(onRetry: () => _refresh(ref)),
+        child: RefreshIndicator(
+          onRefresh: () => _refresh(ref),
+          child: CustomScrollView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            slivers: [
+              SliverPadding(
+                padding: const EdgeInsets.fromLTRB(
+                  16,
+                  AppSpacing.sm,
+                  16,
+                  AppSpacing.xxl,
+                ),
+                sliver: SliverList.list(
+                  children: [
+                    const LearnResumeCard(),
+                    const PromotionPlacementView(
+                      placement: PromotionPlacement.learn,
+                      compact: true,
+                    ),
+                    const LearnSubjectShelf(),
+                    const SizedBox(height: AppSpacing.xl),
+                    const MobilePlannedContentSection(
+                      slotKey: 'learn_featured',
+                    ),
+                    if (initialLoading)
+                      const _LearnLoading()
+                    else if (!hasContent)
+                      _LearnEmpty(
+                        hasError: hasError,
+                        onRetry: () => _refresh(ref),
+                      )
+                    else ...[
+                      if (currentAffairs.isNotEmpty) ...[
+                        const _SectionHeading(
+                          title: 'Current affairs',
+                          subtitle:
+                              'Fresh published updates for quick revision.',
+                        ),
+                        const SizedBox(height: AppSpacing.sm),
+                        _CurrentAffairsRail(
+                          key: const Key('learn-current-affairs'),
+                          resources: currentAffairs,
+                        ),
+                        const SizedBox(height: AppSpacing.xl),
+                      ],
+                      if (freeTests.isNotEmpty) ...[
+                        _SectionHeading(
+                          title: 'Free practice',
+                          subtitle:
+                              'Turn reading into an immediate test session.',
+                          actionLabel: 'All tests',
+                          onAction: () => context.go('/exams'),
+                        ),
+                        const SizedBox(height: AppSpacing.sm),
+                        _FreePracticeRail(
+                          tests: freeTests.take(6).toList(growable: false),
+                        ),
+                        const SizedBox(height: AppSpacing.xl),
+                      ],
+                      if (notes.isNotEmpty) ...[
+                        const _SectionHeading(
+                          title: 'Notes & formula sheets',
+                          subtitle:
+                              'Focused material published for your exams.',
+                        ),
+                        const SizedBox(height: AppSpacing.sm),
+                        _NotesList(
+                          key: const Key('learn-notes-pdfs'),
+                          resources: notes,
+                        ),
+                      ],
+                      if (hasError) ...[
+                        const SizedBox(height: AppSpacing.lg),
+                        _PartialFailureNotice(onRetry: () => _refresh(ref)),
+                      ],
                     ],
                   ],
-                ],
-              ),
-            ),
-          ],
-        ),
-      ),
-    ),
-    );
-  }
-}
-
-class _LearnIntro extends ConsumerWidget {
-  const _LearnIntro({
-    required this.currentAffairsCount,
-    required this.notesCount,
-    required this.freeTestsCount,
-  });
-
-  final int currentAffairsCount;
-  final int notesCount;
-  final int freeTestsCount;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final theme = Theme.of(context);
-    final progress = ref.watch(learnPracticeProgressListProvider).value ??
-        const <LearnPracticeProgress>[];
-    var answered = 0;
-    var total = 0;
-    for (final item in progress) {
-      final itemTotal = item.totalQuestions <= 0 ? 20 : item.totalQuestions;
-      total += itemTotal;
-      answered += item.status == LearnPracticeStatus.completed
-          ? itemTotal
-          : item.currentQuestion.clamp(0, itemTotal);
-    }
-    final progressValue = total == 0 ? 0.0 : answered / total;
-    final progressPercent = (progressValue * 100).round();
-
-    return Container(
-      key: const Key('learn-hero'),
-      padding: const EdgeInsets.fromLTRB(16, 15, 16, 16),
-      decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          colors: [
-            Color(0xFFE7EFE7),
-            Color(0xFFF7F7F1),
-            Color(0xFFE1EBE2),
-          ],
-          begin: Alignment.centerLeft,
-          end: Alignment.centerRight,
-        ),
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: const Color(0xFFE3E8E4)),
-        boxShadow: const [
-          BoxShadow(
-            color: Color(0x080C131F),
-            blurRadius: 8,
-            offset: Offset(0, 2),
-          ),
-        ],
-      ),
-      child: Stack(
-        children: [
-          Positioned(
-            right: -28,
-            top: -34,
-            child: Container(
-              width: 118,
-              height: 118,
-              decoration: BoxDecoration(
-                color: const Color(0xFF15806C).withValues(alpha: .08),
-                shape: BoxShape.circle,
-              ),
-            ),
-          ),
-          Positioned(
-            right: 28,
-            bottom: -52,
-            child: Container(
-              width: 92,
-              height: 92,
-              decoration: BoxDecoration(
-                color: const Color(0xFF15806C).withValues(alpha: .05),
-                shape: BoxShape.circle,
-              ),
-            ),
-          ),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: AppSpacing.sm,
-                  vertical: AppSpacing.xs,
                 ),
-                decoration: BoxDecoration(
-                  color: const Color(0xFFE3F3F0),
-                  borderRadius: BorderRadius.circular(99),
-                ),
-                child: Text(
-                  'YOUR LEARNING SPACE',
-                  style: theme.textTheme.labelSmall?.copyWith(
-                    color: const Color(0xFF15806C),
-                    fontWeight: FontWeight.w900,
-                    letterSpacing: .85,
-                  ),
-                ),
-              ),
-              const SizedBox(height: 10),
-              Text(
-                'Learn smarter. Practice better.',
-                style: theme.textTheme.headlineSmall?.copyWith(
-                  color: const Color(0xFF0C131F),
-                  fontWeight: FontWeight.w900,
-                  height: 1.08,
-                  letterSpacing: -.45,
-                ),
-              ),
-              const SizedBox(height: AppSpacing.sm),
-              Text(
-                'Pick a topic, answer at your pace, and learn from every explanation.',
-                style: theme.textTheme.bodyMedium?.copyWith(
-                  color: const Color(0xFF58646F),
-                  height: 1.4,
-                  fontWeight: FontWeight.w500,
-                ),
-              ),
-              const SizedBox(height: 14),
-              Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      'Your practice progress',
-                      style: theme.textTheme.labelMedium?.copyWith(
-                        color: const Color(0xFF697580),
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                  ),
-                  Text(
-                    '$progressPercent%',
-                    key: const Key('learn-overall-progress'),
-                    style: theme.textTheme.titleMedium?.copyWith(
-                      color: const Color(0xFF15806C),
-                      fontWeight: FontWeight.w900,
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: AppSpacing.xs),
-              ClipRRect(
-                borderRadius: BorderRadius.circular(99),
-                child: LinearProgressIndicator(
-                  minHeight: 5,
-                  value: progressValue.clamp(0.0, 1.0).toDouble(),
-                  backgroundColor: const Color(0xFFDCE5E1),
-                  valueColor: const AlwaysStoppedAnimation(
-                    Color(0xFF15806C),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 14),
-              Wrap(
-                spacing: AppSpacing.sm,
-                runSpacing: AppSpacing.sm,
-                children: [
-                  _LearnStat(
-                    value: '$currentAffairsCount',
-                    label: 'updates',
-                    icon: Icons.newspaper_rounded,
-                  ),
-                  _LearnStat(
-                    value: '$notesCount',
-                    label: 'notes',
-                    icon: Icons.menu_book_rounded,
-                  ),
-                  _LearnStat(
-                    value: '$freeTestsCount',
-                    label: 'free tests',
-                    icon: Icons.task_alt_rounded,
-                  ),
-                ],
               ),
             ],
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _LearnStat extends StatelessWidget {
-  const _LearnStat({
-    required this.value,
-    required this.label,
-    required this.icon,
-  });
-
-  final String value;
-  final String label;
-  final IconData icon;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Container(
-      padding: const EdgeInsets.symmetric(
-        horizontal: AppSpacing.sm,
-        vertical: AppSpacing.xs,
-      ),
-      decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: .88),
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(
-          color: const Color(0xFFE3E8E4),
-        ),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(icon, size: 16, color: const Color(0xFF15806C)),
-          const SizedBox(width: AppSpacing.xs),
-          Text(
-            value,
-            style: theme.textTheme.labelLarge?.copyWith(
-              color: const Color(0xFF0C131F),
-              fontWeight: FontWeight.w900,
-            ),
-          ),
-          const SizedBox(width: AppSpacing.xxs),
-          Text(
-            label,
-            style: theme.textTheme.labelSmall?.copyWith(
-              color: const Color(0xFF697580),
-              fontWeight: FontWeight.w700,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-
-class _ContinueLearningCard extends ConsumerWidget {
-  const _ContinueLearningCard();
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final progressList = ref.watch(learnPracticeProgressListProvider).value;
-    if (progressList == null || progressList.isEmpty) {
-      return const SizedBox.shrink();
-    }
-
-    LearnPracticeProgress? latest;
-    for (final item in progressList) {
-      if (item.status == LearnPracticeStatus.inProgress) {
-        latest = item;
-        break;
-      }
-    }
-    latest ??= progressList.firstWhere(
-      (item) => item.status == LearnPracticeStatus.completed,
-      orElse: () => progressList.first,
-    );
-    final resolvedLatest = latest;
-
-    final language =
-        ref.watch(questionLanguageProvider).value ?? QuestionLanguage.english;
-    final standalone = learnPracticeTopicById(resolvedLatest.topicId);
-
-    String title = standalone?.titleFor(language) ?? 'Continue learning';
-    final area = standalone == null
-        ? 'GK · Polity'
-        : standalone.submoduleId == upscLearnSubmoduleId
-            ? 'UPSC & State PCS'
-            : 'English · Vocabulary';
-
-    if (standalone == null) {
-      final polity = polityLearnSubjectFor(language);
-      for (final lesson in polity.lessons) {
-        if (lesson.id == resolvedLatest.topicId) {
-          title = lesson.title;
-          break;
-        }
-      }
-    }
-
-    final total = resolvedLatest.totalQuestions <= 0 ? 20 : resolvedLatest.totalQuestions;
-    final current = resolvedLatest.currentQuestion.clamp(0, total);
-    final value = total == 0 ? 0.0 : current / total;
-    final completed = resolvedLatest.status == LearnPracticeStatus.completed;
-    final action = completed ? 'Retake' : 'Resume';
-
-    return Material(
-      color: Colors.transparent,
-      child: Ink(
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(18),
-          border: Border.all(color: const Color(0xFFE8EBEE)),
-        ),
-        child: InkWell(
-          onTap: () async {
-            if (completed) {
-              await ref
-                  .read(learnPracticeProgressStoreProvider)
-                  .clear(resolvedLatest.topicId);
-              ref.invalidate(learnPracticeProgressProvider(resolvedLatest.topicId));
-              ref.invalidate(learnPracticeProgressListProvider);
-              ref.invalidate(learnPracticeQuestionsProvider);
-            }
-            if (context.mounted) {
-              final fresh = completed ? '&fresh=1' : '';
-              context.push(
-                '/learn-practice?topic=${Uri.encodeQueryComponent(resolvedLatest.topicId)}$fresh',
-              );
-            }
-          },
-          borderRadius: BorderRadius.circular(22),
-          child: Padding(
-            padding: const EdgeInsets.all(AppSpacing.md),
-            child: Row(
-              children: [
-                Container(
-                  width: 48,
-                  height: 48,
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFE3F3F0),
-                    borderRadius: BorderRadius.circular(14),
-                  ),
-                  child: const Icon(
-                    Icons.auto_stories_rounded,
-                    color: Color(0xFF15806C),
-                  ),
-                ),
-                const SizedBox(width: AppSpacing.md),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Continue where you left off',
-                        style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                              color: const Color(0xFF15806C),
-                              fontWeight: FontWeight.w900,
-                            ),
-                      ),
-                      const SizedBox(height: AppSpacing.xxs),
-                      Text(
-                        title,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                              fontWeight: FontWeight.w900,
-                            ),
-                      ),
-                      const SizedBox(height: AppSpacing.xxs),
-                      Text(
-                        '$area · $current/$total · ${(value * 100).round()}%',
-                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                              color: Theme.of(context)
-                                  .colorScheme
-                                  .onSurfaceVariant,
-                              fontWeight: FontWeight.w700,
-                            ),
-                      ),
-                      const SizedBox(height: AppSpacing.sm),
-                      ClipRRect(
-                        borderRadius: BorderRadius.circular(99),
-                        child: LinearProgressIndicator(
-                          minHeight: 5,
-                          value: value.clamp(0.0, 1.0).toDouble(),
-                          backgroundColor: Colors.white.withValues(alpha: .8),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(width: AppSpacing.sm),
-                FilledButton(
-                  onPressed: null,
-                  style: FilledButton.styleFrom(
-                    disabledBackgroundColor: const Color(0xFF15806C),
-                    disabledForegroundColor: Colors.white,
-                    minimumSize: const Size(0, 42),
-                    padding: const EdgeInsets.symmetric(horizontal: 14),
-                  ),
-                  child: Text(action),
-                ),
-              ],
-            ),
           ),
         ),
       ),
@@ -719,7 +325,9 @@ class _FeaturedResourceCard extends StatelessWidget {
                         : 2,
                     overflow: TextOverflow.ellipsis,
                     style: theme.textTheme.bodySmall?.copyWith(
-                      color: AppColors.onPrimaryContainer.withValues(alpha: 0.72),
+                      color: AppColors.onPrimaryContainer.withValues(
+                        alpha: 0.72,
+                      ),
                       height: 1.4,
                     ),
                   ),
@@ -1045,11 +653,11 @@ class _ResourceBadge extends StatelessWidget {
       child: Text(
         label,
         style: Theme.of(context).textTheme.labelSmall?.copyWith(
-              color: foreground,
-              fontWeight: FontWeight.w900,
-              fontSize: 10,
-              letterSpacing: 0.35,
-            ),
+          color: foreground,
+          fontWeight: FontWeight.w900,
+          fontSize: 10,
+          letterSpacing: 0.35,
+        ),
       ),
     );
   }
@@ -1072,9 +680,9 @@ class _Meta extends StatelessWidget {
         Text(
           label,
           style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                color: color,
-                fontWeight: FontWeight.w700,
-              ),
+            color: color,
+            fontWeight: FontWeight.w700,
+          ),
         ),
       ],
     );
@@ -1088,12 +696,12 @@ class _LearnLoading extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     Widget block(double height) => Container(
-          height: height,
-          decoration: BoxDecoration(
-            color: scheme.surfaceContainerLow,
-            borderRadius: BorderRadius.circular(22),
-          ),
-        );
+      height: height,
+      decoration: BoxDecoration(
+        color: scheme.surfaceContainerLow,
+        borderRadius: BorderRadius.circular(22),
+      ),
+    );
     return Column(
       children: [
         block(220),
@@ -1251,9 +859,9 @@ String _dateLabel(DateTime value) {
 }
 
 List<BoxShadow> _softShadow() => [
-      BoxShadow(
-        color: AppColors.shadow.withValues(alpha: 0.05),
-        blurRadius: 20,
-        offset: const Offset(0, 7),
-      ),
-    ];
+  BoxShadow(
+    color: AppColors.shadow.withValues(alpha: 0.05),
+    blurRadius: 20,
+    offset: const Offset(0, 7),
+  ),
+];

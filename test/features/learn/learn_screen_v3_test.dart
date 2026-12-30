@@ -113,11 +113,10 @@ void main() {
       freeTests: [exam('test-1', 'SSC CGL free mock')],
     );
 
-    expect(find.byKey(const Key('learn-hero')), findsOneWidget);
-    expect(find.byKey(const Key('learn-subject-switcher')), findsOneWidget);
+    expect(find.byKey(const Key('learn-resume-card')), findsNothing);
+    expect(find.byKey(const Key('learn-subject-shelf')), findsOneWidget);
     expect(find.byKey(const Key('learn-subject-english')), findsOneWidget);
     expect(find.byKey(const Key('learn-subject-polity')), findsOneWidget);
-    expect(find.byKey(const Key('learn-topic-ENG-VOC-SYN')), findsOneWidget);
     await tester.scrollUntilVisible(
       find.text('Daily current affairs'),
       260,
@@ -146,9 +145,8 @@ void main() {
   testWidgets('empty learn state stays truthful', (tester) async {
     await pumpLearn(tester, resources: const [], freeTests: const []);
 
-    expect(find.byKey(const Key('learn-subject-switcher')), findsOneWidget);
-    expect(find.byKey(const Key('learn-subject-english')), findsOneWidget);
-    expect(find.text('0'), findsNWidgets(3));
+    expect(find.byKey(const Key('learn-subject-shelf')), findsOneWidget);
+    expect(find.text('Coming soon'), findsNWidgets(10));
     await tester.scrollUntilVisible(
       find.text('No free learning resources are published yet.'),
       320,
@@ -187,7 +185,7 @@ void main() {
     );
 
     expect(tester.takeException(), isNull);
-    expect(find.byKey(const Key('learn-hero')), findsOneWidget);
+    expect(find.byKey(const Key('learn-subject-shelf')), findsOneWidget);
 
     await tester.scrollUntilVisible(
       find.byKey(const Key('learn-current-affairs')),

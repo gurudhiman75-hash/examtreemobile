@@ -39,7 +39,7 @@ class LearnPracticeScreen extends ConsumerWidget {
       }
     }
 
-    final title = standaloneTopic?.titleFor(language) ?? lesson?.title;
+    final title = standaloneTopic?.title ?? lesson?.title;
     final target = standaloneTopic?.questionTarget ?? 20;
     final practiceTags =
         standaloneTopic?.practiceTags ?? lesson?.practiceTags ?? const <String>[];

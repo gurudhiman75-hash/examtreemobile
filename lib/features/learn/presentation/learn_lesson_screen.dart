@@ -2,12 +2,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/theme/app_spacing.dart';
+import '../../../core/theme/app_typography.dart';
 import '../../preferences/domain/question_language.dart';
 import '../../preferences/presentation/providers/question_language_providers.dart';
 import '../data/polity_learn_localizations.dart';
 import '../domain/learn_lesson.dart';
 import '../domain/learn_ui_copy.dart';
-import 'learn_language_selector.dart';
+import 'learn_language_menu.dart';
+import 'learn_style.dart';
 
 class LearnLessonScreen extends ConsumerWidget {
   const LearnLessonScreen({super.key, required this.lessonId});
@@ -37,17 +39,59 @@ class LearnLessonScreen extends ConsumerWidget {
 
     final resolvedLesson = lesson;
     return Scaffold(
-      backgroundColor: const Color(0xFFF8FBFF),
+      backgroundColor: learnPageColor,
       appBar: AppBar(
-        title: const Text(
-          'Notes',
-          style: TextStyle(fontWeight: FontWeight.w900),
+        title: Text(
+          copy.notes,
+          style: const TextStyle(
+            color: learnTextColor,
+            fontFamily: AppTypography.fontFamily,
+            fontFamilyFallback: AppTypography.fontFamilyFallback,
+            fontSize: 20,
+            fontWeight: FontWeight.w800,
+          ),
         ),
-        backgroundColor: const Color(0xFFF8FBFF),
+        actions: [
+          Padding(
+            padding: const EdgeInsets.only(right: 12),
+            child: LearnLanguageMenu(
+              selected:
+                  ref.watch(questionLanguageProvider).value ??
+                  QuestionLanguage.english,
+            ),
+          ),
+        ],
+        backgroundColor: learnPageColor,
         foregroundColor: const Color(0xFF10264A),
         surfaceTintColor: Colors.transparent,
         elevation: 0,
         scrolledUnderElevation: 0,
+      ),
+      bottomNavigationBar: DecoratedBox(
+        decoration: const BoxDecoration(
+          color: Colors.white,
+          border: Border(top: BorderSide(color: learnLineColor)),
+        ),
+        child: SafeArea(
+          minimum: const EdgeInsets.fromLTRB(16, 10, 16, 14),
+          child: FilledButton(
+            key: const Key('learn-lesson-practice'),
+            onPressed: () => openLearnPractice(context, ref, resolvedLesson.id),
+            style: FilledButton.styleFrom(
+              minimumSize: const Size.fromHeight(50),
+              backgroundColor: learnInkColor,
+              foregroundColor: Colors.white,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(15),
+              ),
+            ),
+            child: Text(
+              copy.practiceThisTopic,
+              textAlign: TextAlign.center,
+              style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800),
+            ),
+          ),
+        ),
       ),
       body: SafeArea(
         top: false,
@@ -59,18 +103,17 @@ class LearnLessonScreen extends ConsumerWidget {
             AppSpacing.xxl,
           ),
           children: [
-            const LearnLanguageSelector(),
-            const SizedBox(height: 10),
-            _LessonContextBar(
-              subject: subject.title,
+            _LessonHeader(
               lesson: resolvedLesson,
+              subject: subject.title,
+              minutes: copy.minuteCount(resolvedLesson.estimatedMinutes),
             ),
-            const SizedBox(height: 12),
-            _LessonHeader(lesson: resolvedLesson),
             const SizedBox(height: 22),
-            for (var index = 0;
-                index < resolvedLesson.sections.length;
-                index++) ...[
+            for (
+              var index = 0;
+              index < resolvedLesson.sections.length;
+              index++
+            ) ...[
               _LessonSection(
                 section: resolvedLesson.sections[index],
                 index: index,
@@ -96,10 +139,6 @@ class LearnLessonScreen extends ConsumerWidget {
               foreground: const Color(0xFF164D7E),
               iconBackground: const Color(0xFFD4E9FF),
             ),
-            if (resolvedLesson.practiceTags.isNotEmpty) ...[
-              const SizedBox(height: 12),
-              _PracticeCard(copy: copy),
-            ],
           ],
         ),
       ),
@@ -107,91 +146,16 @@ class LearnLessonScreen extends ConsumerWidget {
   }
 }
 
-class _LessonContextBar extends StatelessWidget {
-  const _LessonContextBar({
-    required this.subject,
+class _LessonHeader extends StatelessWidget {
+  const _LessonHeader({
     required this.lesson,
+    required this.subject,
+    required this.minutes,
   });
 
+  final LearnLesson lesson;
   final String subject;
-  final LearnLesson lesson;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: const Color(0xFFE4ECF6)),
-      ),
-      child: Row(
-        children: [
-          Container(
-            width: 42,
-            height: 42,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              color: const Color(0xFFEEF5FF),
-              borderRadius: BorderRadius.circular(13),
-            ),
-            child: const Icon(
-              Icons.menu_book_rounded,
-              color: Color(0xFF176CC0),
-            ),
-          ),
-          const SizedBox(width: 11),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  subject,
-                  style: const TextStyle(
-                    color: Color(0xFF60759B),
-                    fontSize: 11,
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  lesson.title,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    color: Color(0xFF10264A),
-                    fontWeight: FontWeight.w900,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(width: 10),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
-            decoration: BoxDecoration(
-              color: const Color(0xFFFFF4D6),
-              borderRadius: BorderRadius.circular(999),
-            ),
-            child: Text(
-              lesson.estimatedMinutes.toString() + ' min',
-              style: const TextStyle(
-                color: Color(0xFF8A5A00),
-                fontSize: 11,
-                fontWeight: FontWeight.w900,
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _LessonHeader extends StatelessWidget {
-  const _LessonHeader({required this.lesson});
-
-  final LearnLesson lesson;
+  final String minutes;
 
   @override
   Widget build(BuildContext context) {
@@ -199,15 +163,7 @@ class _LessonHeader extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 15),
       decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          colors: [
-            Color(0xFF031B3A),
-            Color(0xFF063A70),
-            Color(0xFF0B5D96),
-          ],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
+        color: learnInkColor,
         borderRadius: BorderRadius.circular(24),
         boxShadow: [
           BoxShadow(
@@ -217,81 +173,66 @@ class _LessonHeader extends StatelessWidget {
           ),
         ],
       ),
-      child: Stack(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Positioned(
-            right: -28,
-            top: -30,
-            child: Container(
-              width: 108,
-              height: 108,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: Colors.white.withValues(alpha: .07),
-              ),
-            ),
-          ),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+          Wrap(
+            spacing: 12,
+            runSpacing: 8,
+            crossAxisAlignment: WrapCrossAlignment.center,
             children: [
-              Row(
-                children: [
-                  Container(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFFFD36B).withValues(alpha: .15),
-                      borderRadius: BorderRadius.circular(99),
-                    ),
-                    child: Text(
-                      lesson.id,
-                      style: theme.textTheme.labelSmall?.copyWith(
-                        color: const Color(0xFFFFD36B),
-                        fontWeight: FontWeight.w900,
-                        letterSpacing: .45,
-                      ),
-                    ),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFFFD36B).withValues(alpha: .15),
+                  borderRadius: BorderRadius.circular(99),
+                ),
+                child: Text(
+                  subject,
+                  style: theme.textTheme.labelSmall?.copyWith(
+                    color: const Color(0xFFFFD36B),
+                    fontWeight: FontWeight.w900,
+                    letterSpacing: .45,
                   ),
-                  const Spacer(),
-                  Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      const Icon(
-                        Icons.schedule_rounded,
-                        size: 15,
-                        color: Color(0xFFFFD36B),
-                      ),
-                      const SizedBox(width: 5),
-                      Text(
-                        '${lesson.estimatedMinutes} min',
-                        style: theme.textTheme.labelSmall?.copyWith(
-                          color: Colors.white.withValues(alpha: .86),
-                          fontWeight: FontWeight.w800,
-                        ),
-                      ),
-                    ],
+                ),
+              ),
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Icon(
+                    Icons.schedule_rounded,
+                    size: 15,
+                    color: Color(0xFFFFD36B),
+                  ),
+                  const SizedBox(width: 5),
+                  Text(
+                    minutes,
+                    style: theme.textTheme.labelSmall?.copyWith(
+                      color: Colors.white.withValues(alpha: .86),
+                      fontWeight: FontWeight.w800,
+                    ),
                   ),
                 ],
               ),
-              const SizedBox(height: 12),
-              Text(
-                lesson.title,
-                style: theme.textTheme.headlineSmall?.copyWith(
-                  color: Colors.white,
-                  fontWeight: FontWeight.w900,
-                  height: 1.12,
-                  letterSpacing: -.4,
-                ),
-              ),
-              const SizedBox(height: 7),
-              Text(
-                lesson.summary,
-                style: theme.textTheme.bodyMedium?.copyWith(
-                  color: Colors.white.withValues(alpha: .84),
-                  height: 1.45,
-                ),
-              ),
             ],
+          ),
+          const SizedBox(height: 12),
+          Text(
+            lesson.title,
+            style: theme.textTheme.headlineSmall?.copyWith(
+              color: Colors.white,
+              fontWeight: FontWeight.w900,
+              height: 1.12,
+              letterSpacing: -.4,
+            ),
+          ),
+          const SizedBox(height: 7),
+          Text(
+            lesson.summary,
+            style: theme.textTheme.bodyMedium?.copyWith(
+              color: Colors.white.withValues(alpha: .84),
+              height: 1.45,
+            ),
           ),
         ],
       ),
@@ -319,85 +260,85 @@ class _LessonSection extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.center,
-          children: [
-            Container(
-              width: 30,
-              height: 30,
-              alignment: Alignment.center,
-              decoration: BoxDecoration(
-                color: const Color(0xFFEAF4FF),
-                borderRadius: BorderRadius.circular(9),
-              ),
-              child: Text(
-                '${index + 1}',
-                style: theme.textTheme.labelMedium?.copyWith(
-                  color: const Color(0xFF0B5D96),
-                  fontWeight: FontWeight.w900,
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              Container(
+                width: 30,
+                height: 30,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: const Color(0xFFEAF4FF),
+                  borderRadius: BorderRadius.circular(9),
+                ),
+                child: Text(
+                  '${index + 1}',
+                  style: theme.textTheme.labelMedium?.copyWith(
+                    color: const Color(0xFF0B5D96),
+                    fontWeight: FontWeight.w900,
+                  ),
                 ),
               ),
-            ),
-            const SizedBox(width: 9),
-            Expanded(
-              child: Text(
-                section.heading,
-                style: theme.textTheme.titleLarge?.copyWith(
-                  color: const Color(0xFF10264A),
-                  fontWeight: FontWeight.w900,
-                  letterSpacing: -.25,
+              const SizedBox(width: 9),
+              Expanded(
+                child: Text(
+                  section.heading,
+                  style: theme.textTheme.titleLarge?.copyWith(
+                    color: const Color(0xFF10264A),
+                    fontWeight: FontWeight.w900,
+                    letterSpacing: -.25,
+                  ),
                 ),
+              ),
+            ],
+          ),
+          for (final paragraph in section.paragraphs) ...[
+            const SizedBox(height: 11),
+            Text(
+              paragraph,
+              style: theme.textTheme.bodyLarge?.copyWith(
+                color: const Color(0xFF334155),
+                height: 1.62,
               ),
             ),
           ],
-        ),
-        for (final paragraph in section.paragraphs) ...[
-          const SizedBox(height: 11),
-          Text(
-            paragraph,
-            style: theme.textTheme.bodyLarge?.copyWith(
-              color: const Color(0xFF334155),
-              height: 1.62,
-            ),
-          ),
-        ],
-        if (section.points.isNotEmpty) ...[
-          const SizedBox(height: 12),
-          for (final point in section.points)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 10),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Container(
-                    width: 6,
-                    height: 6,
-                    margin: const EdgeInsets.only(top: 8),
-                    decoration: const BoxDecoration(
-                      color: Color(0xFFD4A73A),
-                      shape: BoxShape.circle,
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Text(
-                      point,
-                      style: theme.textTheme.bodyLarge?.copyWith(
-                        color: const Color(0xFF334155),
-                        height: 1.5,
+          if (section.points.isNotEmpty) ...[
+            const SizedBox(height: 12),
+            for (final point in section.points)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 10),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Container(
+                      width: 6,
+                      height: 6,
+                      margin: const EdgeInsets.only(top: 8),
+                      decoration: const BoxDecoration(
+                        color: Color(0xFFD4A73A),
+                        shape: BoxShape.circle,
                       ),
                     ),
-                  ),
-                ],
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        point,
+                        style: theme.textTheme.bodyLarge?.copyWith(
+                          color: const Color(0xFF334155),
+                          height: 1.5,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
               ),
-            ),
+          ],
+          if (section.table != null) ...[
+            const SizedBox(height: 12),
+            _LessonTable(table: section.table!),
+          ],
         ],
-        if (section.table != null) ...[
-          const SizedBox(height: 12),
-          _LessonTable(table: section.table!),
-        ],
-      ],
-    ),
+      ),
     );
   }
 }
@@ -429,16 +370,11 @@ class _LessonTable extends StatelessWidget {
             color: const Color(0xFF334155),
           ),
           columns: [
-            for (final header in table.headers)
-              DataColumn(label: Text(header)),
+            for (final header in table.headers) DataColumn(label: Text(header)),
           ],
           rows: [
             for (final row in table.rows)
-              DataRow(
-                cells: [
-                  for (final value in row) DataCell(Text(value)),
-                ],
-              ),
+              DataRow(cells: [for (final value in row) DataCell(Text(value))]),
           ],
         ),
       ),
@@ -527,64 +463,6 @@ class _HighlightPanel extends StatelessWidget {
                 ],
               ),
             ),
-        ],
-      ),
-    );
-  }
-}
-
-class _PracticeCard extends StatelessWidget {
-  const _PracticeCard({required this.copy});
-
-  final LearnUiCopy copy;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Container(
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: const Color(0xFFF8FAFD),
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: const Color(0xFFE2E8F0)),
-      ),
-      child: Row(
-        children: [
-          Container(
-            width: 42,
-            height: 42,
-            decoration: BoxDecoration(
-              color: const Color(0xFFEAF4FF),
-              borderRadius: BorderRadius.circular(13),
-            ),
-            child: const Icon(
-              Icons.quiz_outlined,
-              color: Color(0xFF0B5D96),
-            ),
-          ),
-          const SizedBox(width: 11),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  copy.practiceThisTopic,
-                  style: theme.textTheme.titleMedium?.copyWith(
-                    color: const Color(0xFF10264A),
-                    fontWeight: FontWeight.w900,
-                  ),
-                ),
-                const SizedBox(height: 3),
-                Text(
-                  copy.practicePending,
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: const Color(0xFF718096),
-                    height: 1.4,
-                  ),
-                ),
-              ],
-            ),
-          ),
         ],
       ),
     );
