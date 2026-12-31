@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:intl/intl.dart';
 import 'package:go_router/go_router.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -23,18 +24,22 @@ const _languages = <(String, String, String)>[
   ('pa', 'ਪੰ', 'Punjabi'),
 ];
 
-class CurrentAffairsScreen extends ConsumerStatefulWidget {
-  const CurrentAffairsScreen({super.key});
+class CurrentAffairsReader extends ConsumerStatefulWidget {
+  const CurrentAffairsReader({super.key, this.initialDate, this.quiz = false, this.onAnswer});
+
+  final String? initialDate;
+  final bool quiz;
+  final ValueChanged<String>? onAnswer;
 
   @override
-  ConsumerState<CurrentAffairsScreen> createState() =>
-      _CurrentAffairsScreenState();
+  ConsumerState<CurrentAffairsReader> createState() =>
+      _CurrentAffairsReaderState();
 }
 
-class _CurrentAffairsScreenState extends ConsumerState<CurrentAffairsScreen> {
+class _CurrentAffairsReaderState extends ConsumerState<CurrentAffairsReader> {
   final _feedScroll = ScrollController();
-  _Tab _tab = _Tab.stories;
-  String? _date;
+  late _Tab _tab = widget.quiz ? _Tab.quiz : _Tab.stories;
+  late String? _date = widget.initialDate;
   String _topic = 'all';
 
   @override
@@ -180,7 +185,11 @@ class _CurrentAffairsScreenState extends ConsumerState<CurrentAffairsScreen> {
                     onQuiz: () => setState(() => _tab = _Tab.quiz),
                   )
                 else
-                  _QuizTab(date: selected, quizId: day?.quiz?.id),
+                  _QuizTab(
+                    date: selected,
+                    quizId: day?.quiz?.id,
+                    onAnswer: () => widget.onAnswer?.call(selected),
+                  ),
               ],
               if (feed.earlier.isNotEmpty) ...[
                 const SizedBox(height: AppSpacing.xl),
@@ -1123,7 +1132,9 @@ class _QuizCta extends ConsumerWidget {
 }
 
 class _QuizTab extends ConsumerWidget {
-  const _QuizTab({required this.date, required this.quizId});
+  const _QuizTab({required this.date, required this.quizId, required this.onAnswer});
+
+  final VoidCallback onAnswer;
 
   final String date;
   final String? quizId;
@@ -1161,7 +1172,7 @@ class _QuizTab extends ConsumerWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             for (final question in questions) ...[
-              _ReadingCard(child: _QuizCard(question: question)),
+              _ReadingCard(child: _QuizCard(question: question, onAnswer: onAnswer)),
               const SizedBox(height: AppSpacing.md),
             ],
           ],
@@ -1172,7 +1183,9 @@ class _QuizTab extends ConsumerWidget {
 }
 
 class _QuizCard extends StatefulWidget {
-  const _QuizCard({required this.question});
+  const _QuizCard({required this.question, required this.onAnswer});
+
+  final VoidCallback onAnswer;
 
   final QuizQuestion question;
 
@@ -1231,7 +1244,10 @@ class _QuizCardState extends State<_QuizCard> {
                     : i == _picked
                     ? _OptionState.wrong
                     : _OptionState.idle,
-                onTap: answered ? null : () => setState(() => _picked = i),
+                onTap: answered ? null : () {
+                  setState(() => _picked = i);
+                  widget.onAnswer();
+                },
               ),
             ),
           if (answered && q.explanation.isNotEmpty)
@@ -1665,4 +1681,410 @@ String _dateLabel(DateTime value) {
     'Dec',
   ];
   return '${local.day} ${months[local.month - 1]} ${local.year}';
+}
+
+class CurrentAffairsScreen extends ConsumerStatefulWidget {
+  const CurrentAffairsScreen({super.key});
+
+  @override
+  ConsumerState<CurrentAffairsScreen> createState() => _HubState();
+}
+
+class _HubState extends ConsumerState<CurrentAffairsScreen> {
+  final _saved = <String, Set<DayStory>>{};
+  final _history = <String, Set<String>>{};
+  static const _green = Color(0xff087863);
+  static const _gold = Color(0xffffca31);
+  static const _gap = SizedBox(height: 16);
+  static const _bold = TextStyle(color: _ink, fontWeight: FontWeight.w800, fontSize: 18);
+
+  Future<void> _open(LearningResourceSummary resource) async {
+    if (resource.hasInlineContent) {
+      if (mounted) context.push('/learn-resource', extra: resource.id);
+      return;
+    }
+    final url = resource.contentUrl;
+    if (url != null &&
+        await launchUrl(url, mode: LaunchMode.externalApplication)) {
+      return;
+    }
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(context.l10n.caThisCurrentAffairsItemCould)),
+    );
+  }
+
+  void _read(String? date, {bool quiz = false}) {
+    Navigator.of(context).push(MaterialPageRoute<void>(
+      builder: (_) => Scaffold(
+        appBar: AppBar(title: const Text('Compilations')),
+        body: CurrentAffairsReader(
+          initialDate: date,
+          quiz: quiz,
+          onAnswer: (day) {
+            final code = ref.read(currentAffairsLanguageCodeProvider);
+            final dates = _history.putIfAbsent(code, () => <String>{});
+            dates..remove(day)..add(day);
+          },
+        ),
+      ),
+    ));
+  }
+
+  void _sheet(String title, List<Widget> items) {
+    showModalBottomSheet<void>(
+      context: context,
+      useSafeArea: true,
+      isScrollControlled: true,
+      builder: (sheet) => FractionallySizedBox(
+        heightFactor: .83,
+        child: Column(children: [
+          ListTile(
+            title: Text(title, style: _bold),
+            trailing: const CloseButton(),
+          ),
+          Expanded(child: ListView(
+            padding: const EdgeInsets.all(16),
+            children: items.isEmpty
+                ? [const Text('Nothing here yet this session.')]
+                : items,
+          )),
+        ]),
+      ),
+    );
+  }
+
+  void _story(DayStory story, Set<DayStory> saved) {
+    _sheet('Highlight', [
+      StatefulBuilder(builder: (_, update) {
+        final marked = saved.any((s) => s.title == story.title);
+        return TextButton.icon(
+          icon: Icon(marked ? Icons.bookmark : Icons.bookmark_border),
+          label: Text(marked ? 'Remove from saved' : 'Save for this session'),
+          onPressed: () => update(() {
+            saved.removeWhere((s) => s.title == story.title);
+            if (!marked) saved.add(story);
+          }),
+        );
+      }),
+      _ReadingCard(child: _StoryCard(story: story)),
+    ]);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final code = ref.watch(currentAffairsLanguageCodeProvider);
+    final provider = currentAffairsFeedProvider(code);
+    return SafeArea(child: ref.watch(provider).when(
+      loading: () => const _LoadingState(),
+      error: (error, _) => NetworkFailureView(
+        error: error,
+        fallbackTitle: context.l10n.caUnableToLoadCurrentAffairs,
+        onRetry: () => ref.invalidate(provider),
+      ),
+      data: (feed) => RefreshIndicator(
+        onRefresh: () async {
+          ref.invalidate(currentAffairsStoriesProvider);
+          ref.invalidate(currentAffairsQuizProvider);
+          try {
+            ref.invalidate(provider);
+            await ref.read(provider.future);
+          } catch (_) {
+            // The feed displays the retry view.
+          }
+        },
+        child: Center(child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 752),
+          child: ListView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
+            children: [
+              Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  Text('Current Affairs', style: _bold.copyWith(fontSize: 23)),
+                  DropdownButtonHideUnderline(child: DropdownButton<String>(
+                    value: code,
+                    items: [
+                      for (final lang in _languages)
+                        DropdownMenuItem(value: lang.$1, child: Text(lang.$3)),
+                    ],
+                    onChanged: (value) {
+                      if (value != null) {
+                        ref.read(currentAffairsLanguageProvider.notifier).select(value);
+                      }
+                    },
+                  )),
+                ],
+              ),
+              if (feed.days.isEmpty && feed.earlier.isEmpty)
+                const _EmptyState()
+              else
+                ..._sections(feed, code),
+            ],
+          ),
+        )),
+      ),
+    ));
+  }
+
+  List<Widget> _sections(CurrentAffairsFeed feed, String code) {
+    final days = feed.days.where((d) => d.value.article != null).toList();
+    final latest = days.firstOrNull;
+    final quiz = feed.days.where((d) => d.value.quiz != null).firstOrNull;
+    final saved = _saved.putIfAbsent(code, () => <DayStory>{});
+    final stories = latest == null ? null : ref.watch(
+      currentAffairsStoriesProvider(latest.value.article!.id),
+    );
+    final slides = stories?.value ?? const <DayStory>[];
+    final count = quiz == null ? null : ref.watch(
+      currentAffairsQuizProvider(quiz.value.quiz!.id),
+    ).value?.length;
+    final date = latest == null ? null : DateTime.parse(latest.key);
+    final week = date == null ? null : DateTime(date.year, date.month, date.day - date.weekday + 1);
+    final compact = MediaQuery.textScalerOf(context).scale(16) > 20 ||
+        MediaQuery.sizeOf(context).width < 360;
+
+    Widget edition(String name, String label, Color color, VoidCallback tap) {
+      return Material(
+        color: Colors.white,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(14),
+          side: const BorderSide(color: Color(0xffdce3ee)),
+        ),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(14),
+          onTap: tap,
+          child: Padding(
+            padding: const EdgeInsets.all(10),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Container(width: 36, height: 3, color: color),
+              const SizedBox(height: 9),
+              Text(name, style: const TextStyle(color: _muted)),
+              Text(label, style: _bold.copyWith(fontSize: 15)),
+              const SizedBox(height: 12),
+              const Text('Read →', style: TextStyle(color: _green, fontWeight: FontWeight.bold)),
+            ]),
+          ),
+        ),
+      );
+    }
+
+    Widget period(bool monthly) {
+      final name = monthly ? 'Monthly' : 'Weekly';
+      final packs = feed.earlier.where((r) =>
+          r.publicCode.toUpperCase().contains(name.toUpperCase()) ||
+          r.title.toLowerCase().contains(name.toLowerCase())).toList()
+        ..sort((a, b) => b.publicCode.compareTo(a.publicCode));
+      final stamp = packs.isEmpty ? null :
+          RegExp(r'(\d{4})-?(\d{2})(?:-?(\d{2}))?').firstMatch(packs.first.publicCode);
+      final start = monthly ? date == null ? null : DateTime(date.year, date.month) : week;
+      final matching = days.where((d) => start != null && !DateTime.parse(d.key).isBefore(start));
+      var label = 'Archive';
+      if (packs.isNotEmpty) {
+        final parsed = stamp == null ? null :
+            DateTime.tryParse('${stamp[1]}-${stamp[2]}-${stamp[3] ?? "01"}');
+        if (parsed != null) label = DateFormat(monthly ? 'MMMM' : 'd MMM').format(parsed);
+      } else if (date != null && week != null) {
+        label = monthly ? DateFormat.MMMM().format(date)
+            : '${DateFormat(week.month == date.month ? "d" : "d MMM").format(week)}–${DateFormat("d MMM").format(date)}';
+      }
+      return edition(name, label, monthly ? Colors.amber : Colors.blue, () {
+        if (packs.isEmpty && matching.isEmpty) {
+          _read(null);
+          return;
+        }
+        _sheet(name, [
+          for (final item in packs)
+            _CurrentAffairsCard(resource: item, onTap: () {
+              Navigator.pop(context);
+              _open(item);
+            }),
+          if (packs.isEmpty)
+            for (final day in matching)
+              ListTile(title: Text(_longDay(DateTime.parse(day.key))), onTap: () {
+                Navigator.pop(context);
+                _read(day.key);
+              }),
+        ]);
+      });
+    }
+
+    final cards = [
+      edition('Daily', date == null ? 'Archive' : DateFormat('d MMM').format(date),
+          _green, () => _read(latest?.key)),
+      period(false),
+      period(true),
+    ];
+
+    return [
+      Row(children: [
+        const Expanded(child: Text('Highlights', style: _bold)),
+        TextButton(onPressed: () => _read(latest?.key), child: const Text('View all →')),
+      ]),
+      if (stories?.isLoading == true)
+        const LinearProgressIndicator()
+      else if (slides.isNotEmpty)
+        _Highlights(
+          key: ValueKey((code, latest?.key, slides.length)),
+          stories: slides.take(5).toList(),
+          onTap: (story) => _story(story, saved),
+        )
+      else
+        ListTile(
+          title: Text(latest?.value.article?.title ?? 'Earlier briefings and PDFs'),
+          onTap: () => _read(latest?.key),
+        ),
+      _gap,
+      const Text('Compilations', style: _bold),
+      const SizedBox(height: 10),
+      if (compact)
+        for (final card in cards) Padding(padding: const EdgeInsets.only(bottom: 8), child: card)
+      else
+        IntrinsicHeight(child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          for (final card in cards) ...[
+            if (card != cards.first) const SizedBox(width: 7),
+            Expanded(child: card),
+          ],
+        ])),
+      _gap,
+      Container(
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(color: const Color(0xff0b2248), borderRadius: BorderRadius.circular(16)),
+        child: Wrap(
+          alignment: WrapAlignment.spaceBetween,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          runSpacing: 10,
+          children: [
+            Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text('Daily Quiz', style: _bold.copyWith(color: Colors.white, fontSize: 21)),
+              Text(quiz == null ? 'No quiz published yet' :
+                  [DateFormat('d MMM').format(DateTime.parse(quiz.key)),
+                   if (count != null) '$count ${count == 1 ? "question" : "questions"}'].join(' • '),
+                  style: const TextStyle(color: Colors.white)),
+            ]),
+            if (quiz != null && count != 0)
+              FilledButton(
+                style: FilledButton.styleFrom(backgroundColor: _gold, foregroundColor: _ink),
+                onPressed: () => _read(quiz.key, quiz: true),
+                child: const Text('Start →'),
+              ),
+          ],
+        ),
+      ),
+      _gap,
+      const Text('Revision', style: _bold),
+      const SizedBox(height: 8),
+      Wrap(spacing: 8, runSpacing: 8, children: [
+        FilledButton.tonalIcon(
+          icon: const Icon(Icons.bookmark_border, color: _green),
+          label: const Text('Saved items'),
+          onPressed: () => _sheet('Saved items · This session', [
+            for (final story in saved.toList().reversed)
+              ListTile(title: Text(story.title), onTap: () {
+                Navigator.pop(context);
+                _story(story, saved);
+              }),
+          ]),
+        ),
+        FilledButton.tonalIcon(
+          icon: const Icon(Icons.history, color: Colors.blue),
+          label: const Text('Quiz history'),
+          onPressed: () => _sheet('Quiz history · This session', [
+            for (final day in (_history[code] ?? <String>{}).toList().reversed)
+              ListTile(title: Text(_longDay(DateTime.parse(day))), onTap: () {
+                Navigator.pop(context);
+                _read(day, quiz: true);
+              }),
+          ]),
+        ),
+      ]),
+    ];
+  }
+}
+
+class _Highlights extends StatefulWidget {
+  const _Highlights({super.key, required this.stories, required this.onTap});
+  final List<DayStory> stories;
+  final ValueChanged<DayStory> onTap;
+
+  @override
+  State<_Highlights> createState() => _HighlightsState();
+}
+
+class _HighlightsState extends State<_Highlights> {
+  late final _pages = PageController(viewportFraction: widget.stories.length > 1 ? .94 : 1);
+  int _page = 0;
+
+  @override
+  void dispose() {
+    _pages.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(children: [
+      SizedBox(
+        height: 88 + MediaQuery.textScalerOf(context).scale(92),
+        child: PageView.builder(
+          controller: _pages,
+          padEnds: false,
+          itemCount: widget.stories.length,
+          onPageChanged: (index) => setState(() => _page = index),
+          itemBuilder: (_, index) {
+            final story = widget.stories[index];
+            return Padding(
+              padding: const EdgeInsets.only(right: 8),
+              child: Semantics(
+                button: true,
+                child: GestureDetector(
+                  onTap: () => widget.onTap(story),
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(16),
+                    child: Stack(fit: StackFit.expand, children: [
+                      const ColoredBox(color: _navy),
+                      if (story.image case final image?)
+                        Image.network(image.url, fit: BoxFit.cover,
+                            errorBuilder: (_, _, _) => const SizedBox.shrink()),
+                      const DecoratedBox(decoration: BoxDecoration(
+                        gradient: LinearGradient(colors: [Color(0xff081939), Color(0xbb081939), Color(0x22081939)]),
+                      )),
+                      FractionallySizedBox(
+                        alignment: Alignment.centerLeft,
+                        widthFactor: .82,
+                        child: Padding(
+                          padding: const EdgeInsets.all(14),
+                          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                            const Text('IN FOCUS', style: TextStyle(color: _HubState._gold, fontWeight: FontWeight.bold)),
+                            const Spacer(),
+                            Text(story.title, maxLines: 3, overflow: TextOverflow.ellipsis,
+                                style: _HubState._bold.copyWith(color: Colors.white, height: 1.2)),
+                            const Spacer(),
+                            const Text('Read more →', style: TextStyle(color: Colors.white)),
+                          ]),
+                        ),
+                      ),
+                    ]),
+                  ),
+                ),
+              ),
+            );
+          },
+        ),
+      ),
+      if (widget.stories.length > 1)
+        Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+          for (var i = 0; i < widget.stories.length; i++)
+            Container(
+              margin: const EdgeInsets.fromLTRB(3, 10, 3, 0),
+              width: i == _page ? 20 : 6,
+              height: 6,
+              decoration: BoxDecoration(color: i == _page ? _ink : Colors.blueGrey.shade200,
+                  borderRadius: BorderRadius.circular(4)),
+            ),
+        ]),
+    ]);
+  }
 }
