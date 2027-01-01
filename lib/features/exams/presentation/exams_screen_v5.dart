@@ -1,3 +1,5 @@
+import 'providers/exam_catalog_providers.dart';
+import '../../../shared/widgets/study_ui.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -13,7 +15,8 @@ import 'exam_catalog_filter.dart';
 import 'providers/exam_providers.dart';
 
 class ExamsScreen extends ConsumerStatefulWidget {
-  const ExamsScreen({super.key});
+  const ExamsScreen({super.key, this.initialQuery = ''});
+  final String initialQuery;
 
   @override
   ConsumerState<ExamsScreen> createState() => _ExamsScreenState();
@@ -29,7 +32,8 @@ class _ExamsScreenState extends ConsumerState<ExamsScreen> {
   @override
   void initState() {
     super.initState();
-    _searchController = TextEditingController();
+    _query = widget.initialQuery;
+    _searchController = TextEditingController(text: _query);
   }
 
   @override
@@ -56,6 +60,7 @@ class _ExamsScreenState extends ConsumerState<ExamsScreen> {
 
   Future<void> _refresh() async {
     ref
+      ..invalidate(examCatalogProvider)
       ..invalidate(availableExamsProvider)
       ..invalidate(inProgressExamsProvider)
       ..invalidate(promotionsForPlacementProvider(PromotionPlacement.tests));
@@ -116,9 +121,19 @@ class _ExamsScreenState extends ConsumerState<ExamsScreen> {
       access: _access,
       sort: _sort,
     );
-    final freeCount = availableTests
-        .where((exam) => exam.status.trim().toLowerCase() != 'paid')
-        .length;
+    final free = filteredTests.where((e) => e.status.trim().toLowerCase() != 'paid')
+        .take(2).toList();
+    final bundles = ref.watch(examCatalogProvider).value?.series.where((item) =>
+      !item.comingSoon && item.liveTestCount > 0 &&
+      (selectedCategory == null || [item.examFamilyName, item.examName, item.examFamilyCode]
+        .any((name) => name.toLowerCase() == selectedCategory.toLowerCase())) &&
+      '${item.name} ${item.examName} ${item.examFamilyName}'.toLowerCase()
+        .contains(_query.trim().toLowerCase())).take(4).toList();
+
+    Widget start(Exam exam, bool dark) => StudyAction(exam.title,
+      '${exam.totalQuestions} Qs · ${exam.durationInSeconds ~/ 60} min',
+      Icons.play_circle_outline_rounded,
+      () => context.push('/exam-details', extra: exam.id), dark: dark, gold: !dark);
 
     return RefreshIndicator(
       onRefresh: _refresh,
@@ -134,15 +149,11 @@ class _ExamsScreenState extends ConsumerState<ExamsScreen> {
             ),
             sliver: SliverList.list(
               children: [
-                _DiscoveryIntro(
-                  availableCount: availableTests.length,
-                  freeCount: freeCount,
-                  inProgressCount:
-                      inProgressFailed ? null : inProgressTests.length,
-                  hasActiveFilters: _hasActiveFilters,
-                  onReset: _clearFilters,
-                ),
-                const SizedBox(height: AppSpacing.md),
+                if (_hasActiveFilters)
+                  Align(alignment: Alignment.centerRight, child: TextButton(
+                    key: const Key('tests-reset'), onPressed: _clearFilters,
+                    child: const Text('Reset'),
+                  )),
                 const PromotionPlacementView(
                   placement: PromotionPlacement.tests,
                   compact: true,
@@ -200,6 +211,37 @@ class _ExamsScreenState extends ConsumerState<ExamsScreen> {
                   onAccessChanged: (value) => setState(() => _access = value),
                   onSortChanged: (value) => setState(() => _sort = value),
                 ),
+                if (free.isNotEmpty && !_hasActiveFilters) ...[
+                  Row(children: [
+                    const Expanded(child: Text('Start free now', style: studyTitle)),
+                    TextButton(onPressed: () => setState(() => _access = ExamAccessFilter.free),
+                      child: const Text('All free')),
+                  ]),
+                  if (free.length == 2) StudyPair(start(free.first, true), start(free.last, false))
+                  else start(free.first, true),
+                ],
+                if (_access == ExamAccessFilter.all) ...[
+                  const SizedBox(height: 16),
+                  Wrap(alignment: WrapAlignment.spaceBetween, crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      const Text('Packages & bundles', style: studyTitle),
+                      TextButton(onPressed: () => context.push('/my-test-series'),
+                        child: const Text('My packs')),
+                    ]),
+                  if (bundles != null)
+                    for (final pack in bundles)
+                      Card(color: Colors.white, elevation: 0, shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(16), side: const BorderSide(color: studyLine)),
+                        child: ListTile(
+                          leading: const CircleAvatar(backgroundColor: Color(0xFFFFF5D6),
+                            child: Icon(Icons.workspace_premium_outlined, color: studyNavy)),
+                          title: Text(pack.name, style: studyTitle.copyWith(fontSize: 15)),
+                          subtitle: Text('${pack.examName} · ${pack.liveTestCount} tests'),
+                          trailing: const Icon(Icons.chevron_right_rounded),
+                          onTap: () => context.push('/test-series?id=${Uri.encodeQueryComponent(pack.id)}'),
+                        )),
+                  OutlinedButton(onPressed: () => context.push('/store'), child: const Text('Browse all packs')),
+                ],
                 if (inProgressFailed) ...[
                   const SizedBox(height: AppSpacing.md),
                   _InlineNotice(
@@ -260,227 +302,6 @@ class _ExamsScreenState extends ConsumerState<ExamsScreen> {
   }
 }
 
-class _DiscoveryIntro extends StatelessWidget {
-  const _DiscoveryIntro({
-    required this.availableCount,
-    required this.freeCount,
-    required this.inProgressCount,
-    required this.hasActiveFilters,
-    required this.onReset,
-  });
-
-  final int availableCount;
-  final int freeCount;
-  final int? inProgressCount;
-  final bool hasActiveFilters;
-  final VoidCallback onReset;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final textScale = MediaQuery.textScalerOf(context).scale(1);
-    return Container(
-      padding: EdgeInsets.fromLTRB(
-        16,
-        textScale > 1.4 ? 14 : 15,
-        16,
-        textScale > 1.4 ? 14 : 15,
-      ),
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(24),
-        gradient: const LinearGradient(
-          colors: [
-            Color(0xFF031B3A),
-            Color(0xFF063A70),
-            Color(0xFF0B5D96),
-          ],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: const Color(0xFF062D5C).withValues(alpha: 0.14),
-            blurRadius: 22,
-            offset: const Offset(0, 9),
-          ),
-        ],
-      ),
-      child: Stack(
-        children: [
-          Positioned(
-            right: -28,
-            top: -34,
-            child: Container(
-              width: 132,
-              height: 132,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: Colors.white.withValues(alpha: 0.06),
-              ),
-            ),
-          ),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'TESTS',
-                          style: theme.textTheme.labelSmall?.copyWith(
-                            color: const Color(0xFFFFD36B),
-                            fontWeight: FontWeight.w900,
-                            letterSpacing: 1,
-                          ),
-                        ),
-                        const SizedBox(height: 8),
-                        Text(
-                          'Find your next test',
-                          style: theme.textTheme.headlineSmall?.copyWith(
-                            color: Colors.white,
-                            fontSize: textScale > 1.4 ? 21 : 23,
-                            fontWeight: FontWeight.w900,
-                            letterSpacing: -.4,
-                          ),
-                        ),
-                        const SizedBox(height: 6),
-                        Text(
-                          'Practice by exam, access or format.',
-                          style: theme.textTheme.bodyMedium?.copyWith(
-                            color: Colors.white.withValues(alpha: 0.74),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  if (hasActiveFilters)
-                    TextButton(
-                      key: const Key('tests-reset'),
-                      onPressed: onReset,
-                      style: TextButton.styleFrom(
-                        foregroundColor: Colors.white,
-                        backgroundColor: Colors.white.withValues(alpha: 0.10),
-                      ),
-                      child: const Text('Reset'),
-                    ),
-                ],
-              ),
-              const SizedBox(height: 14),
-              Wrap(
-                spacing: AppSpacing.sm,
-                runSpacing: AppSpacing.sm,
-                children: [
-                  _HeroStat(
-                    icon: Icons.library_books_rounded,
-                    value: '$availableCount',
-                    label: 'Available',
-                  ),
-                  _HeroStat(
-                    icon: Icons.lock_open_rounded,
-                    value: '$freeCount',
-                    label: 'Free',
-                  ),
-                  _HeroStat(
-                    icon: Icons.play_circle_outline_rounded,
-                    value: inProgressCount == null ? '—' : '$inProgressCount',
-                    label: 'In progress',
-                  ),
-                ],
-              ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _HeroStat extends StatelessWidget {
-  const _HeroStat({
-    required this.icon,
-    required this.value,
-    required this.label,
-  });
-
-  final IconData icon;
-  final String value;
-  final String label;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final largeText = MediaQuery.textScalerOf(context).scale(1) > 1.5;
-    return Container(
-      constraints: largeText
-          ? const BoxConstraints(minWidth: 96, maxWidth: 150)
-          : const BoxConstraints(),
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
-      decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.10),
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: Colors.white.withValues(alpha: 0.08)),
-      ),
-      child: largeText
-          ? Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(icon, size: 17, color: const Color(0xFFFFD36B)),
-                    const SizedBox(width: 7),
-                    Text(
-                      value,
-                      style: theme.textTheme.labelLarge?.copyWith(
-                        color: Colors.white,
-                        fontWeight: FontWeight.w900,
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  label,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: theme.textTheme.labelSmall?.copyWith(
-                    color: Colors.white.withValues(alpha: 0.72),
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ],
-            )
-          : Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(icon, size: 17, color: const Color(0xFFFFD36B)),
-                const SizedBox(width: 7),
-                Text(
-                  value,
-                  style: theme.textTheme.labelLarge?.copyWith(
-                    color: Colors.white,
-                    fontWeight: FontWeight.w900,
-                  ),
-                ),
-                const SizedBox(width: 4),
-                Text(
-                  label,
-                  style: theme.textTheme.labelSmall?.copyWith(
-                    color: Colors.white.withValues(alpha: 0.72),
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ],
-            ),
-    );
-  }
-}
-
 class _CategoryTabs extends StatelessWidget {
   const _CategoryTabs({
     required this.categories,
@@ -510,11 +331,11 @@ class _CategoryTabs extends StatelessWidget {
             key: Key('tests-category-' + (category ?? 'all')),
             label: Text(category ?? 'All'),
             selected: selected,
-            selectedColor: const Color(0xFF0B5D96),
+            selectedColor: const Color(0xFF1C3968),
             backgroundColor: const Color(0xFFF3F6F9),
             side: BorderSide(
               color: selected
-                  ? const Color(0xFF0B5D96)
+                  ? const Color(0xFF1C3968)
                   : const Color(0xFFE2E8EE),
             ),
             labelStyle: TextStyle(
@@ -562,11 +383,11 @@ class _AccessAndSortBar extends StatelessWidget {
           return ChoiceChip(
             label: Text(option.label),
             selected: selected,
-            selectedColor: const Color(0xFF0B3A6F),
+            selectedColor: const Color(0xFF0F2147),
             backgroundColor: Colors.white,
             side: BorderSide(
               color: selected
-                  ? const Color(0xFF0B3A6F)
+                  ? const Color(0xFF0F2147)
                   : const Color(0xFFDCE5EF),
             ),
             labelStyle: TextStyle(
@@ -639,7 +460,7 @@ Future<void> _showSortSheet(
                 trailing: option == current
                     ? Icon(
                         Icons.check_circle_rounded,
-                        color: const Color(0xFF0B3A6F),
+                        color: const Color(0xFF0F2147),
                       )
                     : null,
                 onTap: () => Navigator.pop(sheetContext, option),
@@ -667,7 +488,7 @@ class _SectionHeading extends StatelessWidget {
         Text(
           title,
           style: theme.textTheme.titleLarge?.copyWith(
-            color: const Color(0xFF10264A),
+            color: const Color(0xFF0F2147),
             fontWeight: FontWeight.w900,
             letterSpacing: -.3,
           ),
@@ -756,7 +577,7 @@ class _ResumeCard extends StatelessWidget {
                       width: 38,
                       height: 38,
                       decoration: BoxDecoration(
-                        color: const Color(0xFFFFD36B),
+                        color: const Color(0xFFFCD34D),
                         borderRadius: BorderRadius.circular(13),
                       ),
                       child: const Icon(
@@ -768,7 +589,7 @@ class _ResumeCard extends StatelessWidget {
                     Text(
                       'RESUME',
                       style: theme.textTheme.labelSmall?.copyWith(
-                        color: const Color(0xFFFFD36B),
+                        color: const Color(0xFFFCD34D),
                         fontWeight: FontWeight.w900,
                         letterSpacing: 0.7,
                       ),
@@ -831,10 +652,10 @@ class _TestRow extends StatelessWidget {
           decoration: BoxDecoration(
             color: Colors.white,
             borderRadius: BorderRadius.circular(20),
-            border: Border.all(color: const Color(0xFFE3E9F1)),
+            border: Border.all(color: const Color(0xFFE5E9F0)),
             boxShadow: [
               BoxShadow(
-                color: const Color(0xFF10264A).withValues(alpha: .035),
+                color: const Color(0xFF0F2147).withValues(alpha: .035),
                 blurRadius: 14,
                 offset: const Offset(0, 5),
               ),

@@ -1,3 +1,6 @@
+import '../domain/attempt_result_summary.dart';
+import 'widgets/result_charts.dart';
+import '../../../shared/widgets/study_ui.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -23,6 +26,7 @@ class ResultsScreen extends ConsumerStatefulWidget {
 
 class _ResultsScreenState extends ConsumerState<ResultsScreen> {
   late final TextEditingController _searchController;
+  int _tab = 0;
   String _query = '';
   String? _selectedCategory;
   ResultSortOption _sort = ResultSortOption.newest;
@@ -91,7 +95,10 @@ class _ResultsScreenState extends ConsumerState<ResultsScreen> {
       category: selectedCategory,
       sort: _sort,
     );
+    final latest = [...results]..sort((a, b) => b.calculatedAt.compareTo(a.calculatedAt));
+    final recent = latest.take(7).toList();
     final summary = ResultHistorySummary.fromResults(results);
+    final mistakes = results.fold<int>(0, (n, r) => n + r.incorrectCount);
 
     return RefreshIndicator(
       onRefresh: _refresh,
@@ -115,6 +122,28 @@ class _ResultsScreenState extends ConsumerState<ResultsScreen> {
                     compact: true,
                   ),
                 ] else ...[
+                  StudyTabs(const ['Overview', 'Subjects', 'Test history'], _tab,
+                    (i) => setState(() => _tab = i)),
+                  const SizedBox(height: 12),
+                  if (_tab == 1)
+                    _SubjectScores(results)
+                  else if (_tab == 0) ...[
+                  if (recent.length > 1)
+                    Container(
+                      margin: const EdgeInsets.only(bottom: 12),
+                      padding: const EdgeInsets.all(16),
+                      decoration: BoxDecoration(color: Colors.white,
+                        border: Border.all(color: studyLine), borderRadius: BorderRadius.circular(18)),
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        Text('Score trend · Last ${recent.length} tests', style: studyTitle),
+                        const SizedBox(height: 12),
+                        AttemptTrendChart(points: [
+                          for (final r in recent.reversed)
+                            TrendPoint(attemptId: r.attemptId, date: r.calculatedAt,
+                              percentage: r.percentageScore, isCurrent: r == recent.first),
+                        ]),
+                      ]),
+                    ),
                   _PerformanceHero(
                     key: const Key('results-performance-snapshot'),
                     summary: summary,
@@ -125,6 +154,17 @@ class _ResultsScreenState extends ConsumerState<ResultsScreen> {
                     compact: true,
                   ),
                   const SizedBox(height: AppSpacing.lg),
+                  if (mistakes > 0)
+                    StudyAction('$mistakes incorrect answers', 'Open quick revision',
+                      Icons.replay_rounded, () => context.push('/quick-revision?minutes=5'), gold: true),
+                  Row(children: [
+                    const Expanded(child: Text('Recent tests', style: studyTitle)),
+                    TextButton(onPressed: () => setState(() => _tab = 2),
+                      child: Text(context.l10n.homeSeeAll)),
+                  ]),
+                  for (final result in recent.take(3))
+                    Padding(padding: const EdgeInsets.only(bottom: 12), child: _ResultCard(result: result)),
+                  ] else ...[
                   _HistoryToolsIntro(
                     hasFilters: _hasFilters,
                     onReset: _resetFilters,
@@ -196,6 +236,7 @@ class _ResultsScreenState extends ConsumerState<ResultsScreen> {
                         child: _ResultCard(result: result),
                       ),
                     ),
+                  ],
                 ],
               ],
             ),
@@ -220,9 +261,9 @@ class _PerformanceHero extends StatelessWidget {
       decoration: BoxDecoration(
         gradient: const LinearGradient(
           colors: [
-            Color(0xFF031B3A),
-            Color(0xFF063A70),
-            Color(0xFF0B5D96),
+            Color(0xFF0F2147),
+            Color(0xFF182F5B),
+            Color(0xFF1C3968),
           ],
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
@@ -242,7 +283,7 @@ class _PerformanceHero extends StatelessWidget {
           Text(
             'YOUR PERFORMANCE',
             style: theme.textTheme.labelSmall?.copyWith(
-              color: const Color(0xFFFFD36B),
+              color: const Color(0xFFFCD34D),
               fontWeight: FontWeight.w900,
               letterSpacing: 0.8,
             ),
@@ -262,13 +303,13 @@ class _PerformanceHero extends StatelessWidget {
                       strokeWidth: 8,
                       strokeCap: StrokeCap.round,
                       backgroundColor: Colors.white.withValues(alpha: 0.18),
-                      color: const Color(0xFFFFD36B),
+                      color: const Color(0xFFFCD34D),
                     ),
                     Center(
                       child: Text(
                         '${average.round()}%',
                         style: theme.textTheme.titleLarge?.copyWith(
-                          color: const Color(0xFFFFD36B),
+                          color: const Color(0xFFFCD34D),
                           fontWeight: FontWeight.w900,
                         ),
                       ),
@@ -406,7 +447,7 @@ class _HistoryToolsIntro extends StatelessWidget {
               Text(
                 context.l10n.resultsFindAttempt,
                 style: theme.textTheme.titleLarge?.copyWith(
-                  color: const Color(0xFF10264A),
+                  color: const Color(0xFF0F2147),
                   fontWeight: FontWeight.w900,
                   letterSpacing: -.3,
                 ),
@@ -460,11 +501,11 @@ class _CategoryRail extends StatelessWidget {
           return ChoiceChip(
             label: Text(category ?? context.l10n.resultsAllExams),
             selected: selected,
-            selectedColor: const Color(0xFF0B3A6F),
+            selectedColor: const Color(0xFF0F2147),
             backgroundColor: Colors.white,
             side: BorderSide(
               color: selected
-                  ? const Color(0xFF0B3A6F)
+                  ? const Color(0xFF0F2147)
                   : const Color(0xFFDCE5EF),
             ),
             labelStyle: TextStyle(
@@ -495,7 +536,7 @@ class _SectionHeader extends StatelessWidget {
         Text(
           title,
           style: theme.textTheme.titleLarge?.copyWith(
-            color: const Color(0xFF10264A),
+            color: const Color(0xFF0F2147),
             fontWeight: FontWeight.w900,
             letterSpacing: -.3,
           ),
@@ -569,7 +610,7 @@ class _SortButton extends StatelessWidget {
                       trailing: option == value
                           ? Icon(
                               Icons.check_circle_rounded,
-                              color: const Color(0xFF0B3A6F),
+                              color: const Color(0xFF0F2147),
                             )
                           : null,
                       onTap: () => Navigator.pop(sheetContext, option),
@@ -610,10 +651,10 @@ class _ResultCard extends StatelessWidget {
         decoration: BoxDecoration(
           color: Colors.white,
           borderRadius: BorderRadius.circular(20),
-          border: Border.all(color: const Color(0xFFE3E9F1)),
+          border: Border.all(color: const Color(0xFFE5E9F0)),
           boxShadow: [
             BoxShadow(
-              color: const Color(0xFF10264A).withValues(alpha: .035),
+              color: const Color(0xFF0F2147).withValues(alpha: .035),
               blurRadius: 14,
               offset: const Offset(0, 5),
             ),
@@ -710,7 +751,7 @@ class _ResultCard extends StatelessWidget {
                         ? () => context.push('/review', extra: result.attemptId)
                         : null,
                     style: FilledButton.styleFrom(
-                      backgroundColor: const Color(0xFF073A6A),
+                      backgroundColor: const Color(0xFF0F2147),
                       foregroundColor: Colors.white,
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(14),
@@ -750,7 +791,7 @@ class _ResultCard extends StatelessWidget {
                                   )
                               : null,
                           style: FilledButton.styleFrom(
-                            backgroundColor: const Color(0xFF073A6A),
+                            backgroundColor: const Color(0xFF0F2147),
                             foregroundColor: Colors.white,
                             shape: RoundedRectangleBorder(
                               borderRadius: BorderRadius.circular(14),
@@ -842,7 +883,7 @@ class _ScoreBadge extends StatelessWidget {
           '${_formatNumber(percentage)}%',
           textAlign: TextAlign.center,
           style: theme.textTheme.titleSmall?.copyWith(
-            color: const Color(0xFF0B3A6F),
+            color: const Color(0xFF0F2147),
             fontWeight: FontWeight.w900,
           ),
         ),
@@ -924,7 +965,7 @@ class _EmptyResults extends StatelessWidget {
             child: const Icon(
               Icons.fact_check_rounded,
               size: 30,
-              color: const Color(0xFF0B3A6F),
+              color: const Color(0xFF0F2147),
             ),
           ),
           const SizedBox(height: AppSpacing.md),
@@ -1056,3 +1097,51 @@ String _sortLabel(BuildContext context, ResultSortOption option) {
   };
 }
 
+
+class _SubjectScores extends StatelessWidget {
+  const _SubjectScores(this.results);
+  final List<Result> results;
+
+  @override
+  Widget build(BuildContext context) {
+    final scores = <String, (int, int)>{};
+    for (final r in results) {
+      for (final section in AttemptResultSummary.fromResult(r, history: const []).sections) {
+        if (section.answered == 0 || section.name.trim().isEmpty) continue;
+        final old = scores[section.name] ?? (0, 0);
+        scores[section.name] = (old.$1 + section.correct, old.$2 + section.answered);
+      }
+    }
+    double accuracy(String name) => scores[name]!.$1 / scores[name]!.$2;
+    final names = scores.keys.toList()..sort((a, b) => accuracy(b).compareTo(accuracy(a)));
+    if (names.isEmpty) return const Text('No section scores available yet.');
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      if (names.length > 1 && accuracy(names.first) > accuracy(names.last))
+        StudyPair(
+          StudyAction('Strongest', names.first, Icons.emoji_events_outlined,
+            () => context.go('/learn'), dark: true),
+          StudyAction('Needs focus', names.last, Icons.track_changes_rounded,
+            () => context.go('/learn'), gold: true),
+        ),
+      const SizedBox(height: 18),
+      const Text('Accuracy by subject', style: studyTitle),
+      for (final name in names)
+        Container(
+          margin: const EdgeInsets.only(top: 10), padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(color: Colors.white, border: Border.all(color: studyLine),
+            borderRadius: BorderRadius.circular(16)),
+          child: Column(children: [
+            Row(children: [
+              Expanded(child: Text(name, style: studyTitle.copyWith(fontSize: 15))),
+              Text(formatPercent(accuracy(name) * 100), style: studyTitle),
+            ]),
+            const SizedBox(height: 10),
+            LinearProgressIndicator(value: accuracy(name), color: studyNavy,
+              minHeight: 7, borderRadius: BorderRadius.circular(6), backgroundColor: studyLine),
+            const SizedBox(height: 6),
+            Text('${scores[name]!.$1} correct of ${scores[name]!.$2} answered'),
+          ]),
+        ),
+    ]);
+  }
+}

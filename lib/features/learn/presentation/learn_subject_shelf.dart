@@ -1,3 +1,4 @@
+import '../../../shared/widgets/study_ui.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -17,7 +18,9 @@ export 'learn_style.dart' show learnPageColor;
 /// The practice set the student left unfinished most recently. Hidden when
 /// there is nothing to resume.
 class LearnResumeCard extends ConsumerWidget {
-  const LearnResumeCard({super.key});
+  const LearnResumeCard({super.key, this.fallback = const SizedBox.shrink(), this.compact = false});
+  final Widget fallback;
+  final bool compact;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -34,7 +37,7 @@ class LearnResumeCard extends ConsumerWidget {
         break;
       }
     }
-    if (latest == null) return const SizedBox.shrink();
+    if (latest == null) return fallback;
 
     final topicId = latest.topicId;
     final english = learnPracticeTopicById(topicId);
@@ -44,7 +47,7 @@ class LearnResumeCard extends ConsumerWidget {
         if (lesson.id == topicId) title = lesson.title;
       }
     }
-    if (title == null) return const SizedBox.shrink();
+    if (title == null) return fallback;
 
     final copy = learnUiCopy(language);
     final subject = english == null
@@ -111,10 +114,10 @@ class LearnResumeCard extends ConsumerWidget {
         style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800),
       ),
     );
-    final large = MediaQuery.textScalerOf(context).scale(1) > 1.3;
+    final large = compact || MediaQuery.textScalerOf(context).scale(1) > 1.3;
 
     return Padding(
-      padding: const EdgeInsets.only(bottom: 18),
+      padding: EdgeInsets.only(bottom: compact ? 0 : 18),
       child: Container(
         key: const Key('learn-resume-card'),
         width: double.infinity,
@@ -147,11 +150,18 @@ class LearnResumeCard extends ConsumerWidget {
   }
 }
 
-class LearnSubjectShelf extends ConsumerWidget {
+class LearnSubjectShelf extends ConsumerStatefulWidget {
   const LearnSubjectShelf({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<LearnSubjectShelf> createState() => _ShelfState();
+}
+
+class _ShelfState extends ConsumerState<LearnSubjectShelf> {
+  int filter = 0;
+
+  @override
+  Widget build(BuildContext context) {
     final language =
         ref.watch(questionLanguageProvider).value ?? QuestionLanguage.english;
     final copy = learnUiCopy(language);
@@ -159,19 +169,26 @@ class LearnSubjectShelf extends ConsumerWidget {
       key: const Key('learn-subject-shelf'),
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        _ShelfHeading(copy.generalKnowledge),
-        _TileGrid(
-          subjects: learnGeneralKnowledgeSubjects,
-          language: language,
-          copy: copy,
-        ),
-        const SizedBox(height: 18),
-        _ShelfHeading(copy.aptitudeAndLanguage),
-        _TileGrid(
-          subjects: learnAptitudeSubjects,
-          language: language,
-          copy: copy,
-        ),
+        StudyTabs([
+          const LearnText('All', 'सभी', 'ਸਾਰੇ').of(language),
+          copy.generalKnowledge, copy.aptitudeAndLanguage,
+        ], filter, (i) => setState(() => filter = i)),
+        const SizedBox(height: 12),
+        if (filter != 2) ...[
+          _ShelfHeading(copy.generalKnowledge),
+          _TileGrid(
+            subjects: learnGeneralKnowledgeSubjects.where((s) => s.id != 'punjab').toList(),
+            language: language, copy: copy,
+          ),
+          const SizedBox(height: 10),
+          for (final tile in learnGeneralKnowledgeSubjects.where((s) => s.id == 'punjab'))
+            _SubjectTile(subject: tile, language: language, copy: copy),
+          const SizedBox(height: 18),
+        ],
+        if (filter != 1) ...[
+          _ShelfHeading(copy.aptitudeAndLanguage),
+          _TileGrid(subjects: learnAptitudeSubjects, language: language, copy: copy),
+        ],
       ],
     );
   }
@@ -215,11 +232,8 @@ class _TileGrid extends StatelessWidget {
     final scale = MediaQuery.textScalerOf(context).scale(1);
     return LayoutBuilder(
       builder: (context, constraints) {
-        // Three tiles need about 104 logical pixels each at normal text size.
-        final columns = (constraints.maxWidth / (104 * scale))
-            .floor()
-            .clamp(1, 6)
-            .toInt();
+        final limit = subjects.length == 3 ? 3 : 4;
+        final columns = (constraints.maxWidth / (79 * scale)).floor().clamp(1, limit).toInt();
         return Column(
           children: [
             for (var start = 0; start < subjects.length; start += columns) ...[
@@ -265,12 +279,21 @@ class _SubjectTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final open = subject.isOpen;
+    final featured = subject.id == 'punjab';
+    final color = switch (subject.id) {
+      'polity' || 'computer' => const Color(0xFF2563EB),
+      'geography' || 'environment' => const Color(0xFF047857),
+      'history' || 'punjab' => const Color(0xFFB45309),
+      'science' || 'reasoning' => const Color(0xFF7C3AED),
+      'economy' || 'maths' => const Color(0xFFBE185D),
+      _ => const Color(0xFF0E7490),
+    };
     final radius = BorderRadius.circular(16);
     return Semantics(
       button: open,
       enabled: open,
       child: Material(
-        color: open ? Colors.white : Colors.transparent,
+        color: featured ? const Color(0xFFFFF6DB) : Colors.white,
         shape: RoundedRectangleBorder(
           borderRadius: radius,
           side: const BorderSide(color: learnLineColor),
@@ -281,49 +304,37 @@ class _SubjectTile extends StatelessWidget {
           onTap: open
               ? () => context.push('/learn-subject?id=${subject.id}')
               : null,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: 98),
-            child: Padding(
-              padding: const EdgeInsets.all(12),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Icon(
-                    subject.icon,
-                    size: 24,
-                    color: open ? learnInkColor : learnMutedColor,
-                  ),
-                  const SizedBox(height: 12),
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        subject.name.of(language),
-                        style: TextStyle(
-                          color: open ? learnTextColor : learnMutedColor,
-                          fontSize: 14,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                      const SizedBox(height: 1),
-                      Text(
-                        switch (subject.content) {
-                          LearnSubjectContent.notesAndPractice =>
-                            copy.notesAndPractice,
-                          LearnSubjectContent.practice => copy.practice,
-                          LearnSubjectContent.comingSoon => copy.comingSoon,
-                        },
-                        style: const TextStyle(
-                          color: learnMutedColor,
-                          fontSize: 11,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 5),
+            child: Flex(
+              direction: featured ? Axis.horizontal : Axis.vertical,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (featured) const SizedBox(width: 10),
+                Container(
+                  decoration: BoxDecoration(color: color.withValues(alpha: .10),
+                    borderRadius: BorderRadius.circular(13)),
+                  padding: const EdgeInsets.all(10),
+                  child: Icon(subject.icon, size: 22, color: color),
+                ),
+                SizedBox(width: featured ? 12 : 0, height: 9),
+                Flexible(fit: FlexFit.loose, child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: featured ? CrossAxisAlignment.start : CrossAxisAlignment.center,
+                  children: [
+                    Text(subject.name.of(language), textAlign: TextAlign.center,
+                      style: studyTitle.copyWith(fontSize: featured ? 16 : 12)),
+                    const SizedBox(height: 3),
+                    Text(switch (subject.content) {
+                      LearnSubjectContent.notesAndPractice => copy.notesAndPractice,
+                      LearnSubjectContent.practice => copy.practice,
+                      LearnSubjectContent.comingSoon => copy.comingSoon,
+                    }, textAlign: TextAlign.center,
+                      style: const TextStyle(color: learnMutedColor, fontSize: 10,
+                        fontWeight: FontWeight.w600)),
+                  ],
+                )),
+              ],
             ),
           ),
         ),

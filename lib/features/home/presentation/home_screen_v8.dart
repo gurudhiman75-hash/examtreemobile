@@ -1,3 +1,4 @@
+import '../../../shared/widgets/study_ui.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
@@ -30,6 +31,7 @@ import '../../promotions/domain/promotion_campaign.dart';
 import '../../promotions/presentation/providers/promotion_providers.dart';
 import '../../promotions/presentation/widgets/promotion_carousel.dart';
 import '../../results/presentation/providers/result_providers.dart';
+import '../../learn/presentation/learn_subject_shelf.dart';
 import '../domain/mobile_home_configuration.dart';
 import 'home_exam_priority.dart';
 import 'home_primary_action.dart';
@@ -171,6 +173,32 @@ class HomeScreen extends ConsumerWidget {
       'hero': heroSetting.isVisible
           ? Column(
               children: [
+                StudyPair(
+                  LearnResumeCard(compact: true, fallback: StudyAction(
+                    active.isEmpty ? context.l10n.homeLearn : active.first.title,
+                    active.isEmpty ? context.l10n.homeExplore : context.l10n.homeTests,
+                    Icons.play_circle_outline_rounded,
+                    () {
+                      if (active.isEmpty) {
+                        context.go('/learn');
+                      } else {
+                        context.push('/test-attempt', extra: active.first.id);
+                      }
+                    },
+                    dark: true,
+                  )),
+                  _DailyRing(count: snapshot?.completedToday,
+                    target: snapshot?.settings.dailyQuestionGoal),
+                  ratio: 2,
+                ),
+                const SizedBox(height: 12),
+                _QuickActions(
+                  onTests: () => context.go('/exams'),
+                  onQuiz: () => context.go('/current-affairs?tab=quiz'),
+                  onPapers: () => context.go('/exams?q=PYQ'),
+                  onBookmarks: () => context.push('/profile-bookmarks'),
+                ),
+                const SizedBox(height: 16),
                 if (homeConfig.heroSlides.isNotEmpty)
                   _ConfiguredHeroCarousel(
                     slides: homeConfig.heroSlides,
@@ -190,14 +218,6 @@ class HomeScreen extends ConsumerWidget {
                         placement: 'home',
                       ),
                     ),
-                  )
-                else
-                  const Column(
-                    children: [
-                      _HomePromoFallback(),
-                      SizedBox(height: 6),
-                      _HeroPageDots(),
-                    ],
                   ),
                 if (campaigns.isNotEmpty) ...[
                   const SizedBox(height: 10),
@@ -239,8 +259,6 @@ class HomeScreen extends ConsumerWidget {
                   ),
                 ],
                 const SizedBox(height: 12),
-                _HomeSearchBar(onTap: () => context.go('/exams')),
-                const SizedBox(height: 16),
               ],
             )
           : const SizedBox.shrink(),
@@ -437,6 +455,24 @@ class HomeScreen extends ConsumerWidget {
                   iconUrl: todayGoalSetting.iconUrl,
                 ),
                 const SizedBox(height: 6),
+                if (snapshot != null) ...[
+                  Material(color: Colors.white, borderRadius: BorderRadius.circular(16),
+                    child: Column(children: [
+                      for (final (title, done, route) in [
+                        (context.l10n.homeRevision, snapshot.remainingGoal(currentTime) == 0, '/daily'),
+                        (context.l10n.homeTests, results.any((r) =>
+                          DateUtils.isSameDay(currentTime.toLocal(), r.calculatedAt.toLocal())), '/exams'),
+                      ])
+                        ListTile(
+                          leading: Icon(done ? Icons.check_circle_rounded : Icons.circle_outlined,
+                            color: done ? const Color(0xFF047857) : studyMuted),
+                          title: Text(title, style: studyTitle.copyWith(fontSize: 14)),
+                          trailing: const Icon(Icons.chevron_right_rounded),
+                          onTap: () { if (route == '/daily') { context.push(route); } else { context.go(route); } },
+                        ),
+                    ])),
+                  const SizedBox(height: 8),
+                ],
                 resultsAsync.when(
                   loading: () => const _LoadingCard(height: 112),
                   error: (error, stack) => user == null
@@ -469,7 +505,7 @@ class HomeScreen extends ConsumerWidget {
         .toList(growable: false);
 
     return ColoredBox(
-      color: const Color(0xFFFAF7F1),
+      color: const Color(0xFFF8F9FA),
       child: SafeArea(
         child: RefreshIndicator(
           onRefresh: () => _refreshAll(ref),
@@ -493,6 +529,9 @@ class HomeScreen extends ConsumerWidget {
                       onProfile: () => context.push('/profile'),
                     ),
                     const SizedBox(height: AppSpacing.sm),
+                    Text('${_greeting(context, currentTime)}, ${_displayName(user?.displayName, user?.email) ?? context.l10n.homeStudent}',
+                      style: studyTitle.copyWith(fontSize: 21)),
+                    const SizedBox(height: 14),
                     ...orderedSections,
                   ],
                 ),
@@ -740,7 +779,7 @@ class _ConfiguredHeroCarouselState extends State<_ConfiguredHeroCarousel> {
                         gradient: LinearGradient(
                           colors: [
                             Color(0xFFE7EFE7),
-                            Color(0xFFF7F7F1),
+                            Color(0xFFF8F9FA),
                             Color(0xFFE1EBE2),
                           ],
                           begin: Alignment.centerLeft,
@@ -762,13 +801,13 @@ class _ConfiguredHeroCarouselState extends State<_ConfiguredHeroCarousel> {
                               gradient: LinearGradient(
                                 colors: [
                                   const Color(
-                                    0xFFF7F7F1,
+                                    0xFFF8F9FA,
                                   ).withValues(alpha: .98),
                                   const Color(
-                                    0xFFF7F7F1,
+                                    0xFFF8F9FA,
                                   ).withValues(alpha: .86),
                                   const Color(
-                                    0xFFF7F7F1,
+                                    0xFFF8F9FA,
                                   ).withValues(alpha: .18),
                                 ],
                                 begin: Alignment.centerLeft,
@@ -877,7 +916,7 @@ class _ConfiguredHeroCarouselState extends State<_ConfiguredHeroCarousel> {
   }
 }
 
-class _ConfiguredSeriesRail extends StatelessWidget {
+class _ConfiguredSeriesRail extends StatefulWidget {
   const _ConfiguredSeriesRail({
     required this.series,
     required this.onOpen,
@@ -895,12 +934,34 @@ class _ConfiguredSeriesRail extends StatelessWidget {
   final int columns;
 
   @override
-  Widget build(BuildContext context) {
-    final visibleSeries = series
-        .where((item) => !(overrides[item.id]?.hidden ?? false))
-        .toList(growable: false);
-    if (visibleSeries.isEmpty) return const SizedBox.shrink();
+  State<_ConfiguredSeriesRail> createState() => _SeriesRailState();
+}
 
+class _SeriesRailState extends State<_ConfiguredSeriesRail> {
+  String? selected;
+
+  @override
+  Widget build(BuildContext context) {
+    final overrides = widget.overrides;
+    final series = widget.series.where((s) => !(overrides[s.id]?.hidden ?? false)).toList();
+    if (series.isEmpty) return const SizedBox.shrink();
+    final exams = series.map((s) => s.examName.trim()).where((name) => name.isNotEmpty).toSet().toList();
+    final active = exams.contains(selected) ? selected : null;
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      if (exams.length > 1) ...[
+        StudyTabs(['All', ...exams], active == null ? 0 : exams.indexOf(active) + 1,
+          (i) => setState(() => selected = i == 0 ? null : exams[i - 1])),
+        const SizedBox(height: 8),
+      ],
+      _cards(active == null ? series : series.where((s) => s.examName.trim() == active).toList()),
+    ]);
+  }
+
+  Widget _cards(List<MobileFeaturedTestSeries> visibleSeries) {
+    final overrides = widget.overrides;
+    final onOpen = widget.onOpen;
+    final layout = widget.layout;
+    final columns = widget.columns;
     Widget card(int index, {bool compact = false, bool listMode = false}) {
       final item = visibleSeries[index];
       return _ConfiguredSeriesCard(
@@ -1182,7 +1243,7 @@ class _ConfiguredSeriesCard extends StatelessWidget {
               CircleAvatar(
                 radius: 19,
                 backgroundColor: alternate && !hasImage
-                    ? const Color(0xFF10264A)
+                    ? const Color(0xFF0F2147)
                     : Colors.white.withValues(alpha: 0.16),
                 child: const Icon(
                   Icons.arrow_forward_ios_rounded,
@@ -1419,7 +1480,7 @@ class _DefaultCanonicalSeriesCard extends StatelessWidget {
                         CircleAvatar(
                           radius: 19,
                           backgroundColor: alternate
-                              ? const Color(0xFF10264A)
+                              ? const Color(0xFF0F2147)
                               : Colors.white.withValues(alpha: 0.16),
                           child: const Icon(
                             Icons.arrow_forward_ios_rounded,
@@ -1473,7 +1534,7 @@ class _HomePromoFallback extends StatelessWidget {
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(20),
           gradient: const LinearGradient(
-            colors: [Color(0xFFE7EFE7), Color(0xFFF7F7F1), Color(0xFFE1EBE2)],
+            colors: [Color(0xFFE7EFE7), Color(0xFFF8F9FA), Color(0xFFE1EBE2)],
             begin: Alignment.centerLeft,
             end: Alignment.centerRight,
           ),
@@ -1718,7 +1779,7 @@ class _HeroFeature extends StatelessWidget {
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Icon(icon, size: 18, color: const Color(0xFFFFD36B)),
+        Icon(icon, size: 18, color: const Color(0xFFFCD34D)),
         const SizedBox(height: 3),
         Text(
           label,
@@ -1808,7 +1869,7 @@ class _PunjabLandmarkPainter extends CustomPainter {
       );
       canvas.drawOval(domeRect, warm);
       final finial = Paint()
-        ..color = const Color(0xFFFFD36B).withValues(alpha: .88)
+        ..color = const Color(0xFFFCD34D).withValues(alpha: .88)
         ..strokeWidth = 2;
       canvas.drawLine(
         Offset(cx, domeRect.top - 12),
@@ -1850,7 +1911,7 @@ class _PunjabLandmarkPainter extends CustomPainter {
       ..shader =
           RadialGradient(
             colors: [
-              const Color(0xFFFFD36B).withValues(alpha: .22),
+              const Color(0xFFFCD34D).withValues(alpha: .22),
               Colors.transparent,
             ],
           ).createShader(
@@ -2164,6 +2225,11 @@ class _ExamCategoryTile extends StatelessWidget {
     final theme = Theme.of(context);
     final radius = BorderRadius.circular(14);
     final embeddedBytes = _decodeEmbeddedOfficialIcon(item.embeddedIconBase64);
+    Widget pendingIcon(BuildContext context, Widget child, int? frame, bool synchronous) {
+      if (frame != null) return child;
+      return SizedBox.square(dimension: markSize,
+        child: Icon(item.icon, color: item.foreground, size: markSize * .8));
+    }
     final visual = embeddedBytes != null
         ? Image.memory(
             embeddedBytes,
@@ -2171,6 +2237,7 @@ class _ExamCategoryTile extends StatelessWidget {
             height: markSize,
             fit: BoxFit.contain,
             gaplessPlayback: true,
+            frameBuilder: pendingIcon,
             errorBuilder: (_, __, ___) =>
                 Icon(item.icon, color: item.foreground, size: markSize * .8),
           )
@@ -2182,7 +2249,8 @@ class _ExamCategoryTile extends StatelessWidget {
               width: markSize,
               height: markSize,
               fit: BoxFit.cover,
-              errorBuilder: (_, __, ___) =>
+              frameBuilder: pendingIcon,
+            errorBuilder: (_, __, ___) =>
                   Icon(item.icon, color: item.foreground, size: markSize * .8),
             ),
           )
@@ -2192,6 +2260,7 @@ class _ExamCategoryTile extends StatelessWidget {
             width: markSize,
             height: markSize,
             fit: BoxFit.contain,
+            frameBuilder: pendingIcon,
             errorBuilder: (_, __, ___) =>
                 Icon(item.icon, color: item.foreground, size: markSize * .8),
           )
@@ -2251,7 +2320,7 @@ class _ExamCategoryTile extends StatelessWidget {
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                   style: theme.textTheme.labelMedium?.copyWith(
-                    color: const Color(0xFF10264A),
+                    color: const Color(0xFF0F2147),
                     fontWeight: FontWeight.w800,
                     fontSize: markSize > 40 ? 14 : 12,
                     height: 1.15,
@@ -2451,7 +2520,7 @@ class _FeaturedSeriesCard extends StatelessWidget {
                         CircleAvatar(
                           radius: 19,
                           backgroundColor: alternate
-                              ? const Color(0xFF10264A)
+                              ? const Color(0xFF0F2147)
                               : Colors.white.withValues(alpha: 0.16),
                           child: const Icon(
                             Icons.arrow_forward_ios_rounded,
@@ -2593,7 +2662,7 @@ class _ContinueLearningCard extends StatelessWidget {
                 overflow: TextOverflow.ellipsis,
                 style: theme.textTheme.titleMedium?.copyWith(
                   fontWeight: FontWeight.w900,
-                  color: const Color(0xFF10264A),
+                  color: const Color(0xFF0F2147),
                 ),
               ),
               const SizedBox(height: 3),
@@ -2612,7 +2681,7 @@ class _ContinueLearningCard extends StatelessWidget {
                     child: Text(
                       action.actionLabel,
                       style: theme.textTheme.labelSmall?.copyWith(
-                        color: const Color(0xFF0B3A6F),
+                        color: const Color(0xFF0F2147),
                         fontWeight: FontWeight.w900,
                       ),
                     ),
@@ -2694,7 +2763,7 @@ class _RevisionSpotlight extends StatelessWidget {
     final textTheme = Theme.of(context).textTheme;
     return DecoratedBox(
       decoration: BoxDecoration(
-        color: const Color(0xFF162B47),
+        color: const Color(0xFF0F2147),
         borderRadius: BorderRadius.circular(22),
       ),
       child: Padding(
@@ -2704,7 +2773,7 @@ class _RevisionSpotlight extends StatelessWidget {
           children: [
             DecoratedBox(
               decoration: BoxDecoration(
-                color: const Color(0xFFFFE8AE),
+                color: const Color(0xFFFCD34D),
                 borderRadius: BorderRadius.circular(20),
               ),
               child: Padding(
@@ -2715,7 +2784,7 @@ class _RevisionSpotlight extends StatelessWidget {
                 child: Text(
                   action.eyebrow.toUpperCase(),
                   style: textTheme.labelMedium?.copyWith(
-                    color: const Color(0xFF162B47),
+                    color: const Color(0xFF0F2147),
                     fontWeight: FontWeight.w800,
                   ),
                 ),
@@ -2740,8 +2809,8 @@ class _RevisionSpotlight extends StatelessWidget {
             FilledButton(
               onPressed: onOpen,
               style: FilledButton.styleFrom(
-                backgroundColor: const Color(0xFFFFD482),
-                foregroundColor: const Color(0xFF162B47),
+                backgroundColor: const Color(0xFFFCD34D),
+                foregroundColor: const Color(0xFF0F2147),
                 minimumSize: const Size(double.infinity, 48),
                 padding: const EdgeInsets.symmetric(
                   horizontal: 14,
@@ -2798,8 +2867,8 @@ class _TodayActivityCard extends StatelessWidget {
       label: l10n.homeActivityTestsCompleted,
     );
     final score = _ActivityMetric(value: accuracy, label: l10n.resultAccuracy);
-    const divider = Color(0xFFE7E0D5);
-    const navy = Color(0xFF162B47);
+    const divider = Color(0xFFE5E9F0);
+    const navy = Color(0xFF0F2147);
 
     return Material(
       color: Colors.white,
@@ -2879,13 +2948,13 @@ class _ActivityMetric extends StatelessWidget {
         Text(
           value,
           style: textTheme.headlineSmall?.copyWith(
-            color: const Color(0xFF162B47),
+            color: const Color(0xFF0F2147),
             fontWeight: FontWeight.w800,
           ),
         ),
         Text(
           label,
-          style: textTheme.bodySmall?.copyWith(color: const Color(0xFF526177)),
+          style: textTheme.bodySmall?.copyWith(color: const Color(0xFF64748B)),
         ),
       ],
     );
@@ -3042,7 +3111,7 @@ class _HomeHeader extends StatelessWidget {
               radius: 21,
               backgroundColor: const Color(0xFFEAF2FB),
               backgroundImage: hasPhoto ? NetworkImage(imageUrl) : null,
-              foregroundColor: const Color(0xFF0B3A6F),
+              foregroundColor: const Color(0xFF0F2147),
               child: hasPhoto
                   ? null
                   : Text(
@@ -3409,15 +3478,15 @@ class _HeroMeta extends StatelessWidget {
 class _QuickActions extends StatelessWidget {
   const _QuickActions({
     required this.onTests,
-    required this.onLearn,
-    required this.onRevision,
-    required this.onStore,
+    required this.onQuiz,
+    required this.onPapers,
+    required this.onBookmarks,
   });
 
   final VoidCallback onTests;
-  final VoidCallback onLearn;
-  final VoidCallback onRevision;
-  final VoidCallback onStore;
+  final VoidCallback onQuiz;
+  final VoidCallback onPapers;
+  final VoidCallback onBookmarks;
 
   @override
   Widget build(BuildContext context) {
@@ -3426,7 +3495,7 @@ class _QuickActions extends StatelessWidget {
         Expanded(
           child: _QuickAction(
             icon: Icons.assignment_rounded,
-            label: context.l10n.homeTests,
+            label: 'Mock Test',
             background: AppColors.skyContainer,
             foreground: AppColors.onSkyContainer,
             onTap: onTests,
@@ -3435,31 +3504,31 @@ class _QuickActions extends StatelessWidget {
         const SizedBox(width: AppSpacing.sm),
         Expanded(
           child: _QuickAction(
-            icon: Icons.menu_book_rounded,
-            label: context.l10n.homeLearn,
+            icon: Icons.track_changes_rounded,
+            label: 'Daily Quiz',
             background: AppColors.mintContainer,
             foreground: AppColors.onMintContainer,
-            onTap: onLearn,
+            onTap: onQuiz,
           ),
         ),
         const SizedBox(width: AppSpacing.sm),
         Expanded(
           child: _QuickAction(
-            icon: Icons.replay_circle_filled_rounded,
-            label: context.l10n.homeRevision,
+            icon: Icons.inventory_2_outlined,
+            label: 'PYQs',
             background: AppColors.amberContainer,
             foreground: AppColors.onAmberContainer,
-            onTap: onRevision,
+            onTap: onPapers,
           ),
         ),
         const SizedBox(width: AppSpacing.sm),
         Expanded(
           child: _QuickAction(
-            icon: Icons.shopping_bag_rounded,
-            label: context.l10n.homeStore,
+            icon: Icons.bookmark_border_rounded,
+            label: 'Bookmarks',
             background: AppColors.tertiaryContainer,
             foreground: AppColors.onTertiaryContainer,
-            onTap: onStore,
+            onTap: onBookmarks,
           ),
         ),
       ],
@@ -3544,7 +3613,7 @@ class _SectionTitle extends StatelessWidget {
       title,
       style: AppTypography.premiumHeading(
         Theme.of(context).textTheme.titleLarge,
-      ).copyWith(color: const Color(0xFF10264A)),
+      ).copyWith(color: const Color(0xFF0F2147)),
     );
     final titleWidget = Row(
       mainAxisSize: MainAxisSize.min,
@@ -3558,14 +3627,14 @@ class _SectionTitle extends StatelessWidget {
             errorBuilder: (_, __, ___) => Icon(
               _homeIconFromName(iconName),
               size: 22,
-              color: const Color(0xFF10264A),
+              color: const Color(0xFF0F2147),
             ),
           )
         else if (iconName.trim().isNotEmpty)
           Icon(
             _homeIconFromName(iconName),
             size: 22,
-            color: const Color(0xFF10264A),
+            color: const Color(0xFF0F2147),
           ),
         if (iconName.trim().isNotEmpty || iconUrl.trim().isNotEmpty)
           const SizedBox(width: 7),
@@ -3625,14 +3694,14 @@ class _SectionTitle extends StatelessWidget {
             errorBuilder: (_, __, ___) => Icon(
               _homeIconFromName(iconName),
               size: 22,
-              color: const Color(0xFF10264A),
+              color: const Color(0xFF0F2147),
             ),
           )
         else if (iconName.trim().isNotEmpty)
           Icon(
             _homeIconFromName(iconName),
             size: 22,
-            color: const Color(0xFF10264A),
+            color: const Color(0xFF0F2147),
           ),
         if (iconName.trim().isNotEmpty || iconUrl.trim().isNotEmpty)
           const SizedBox(width: 7),
@@ -3640,7 +3709,7 @@ class _SectionTitle extends StatelessWidget {
           child: Text(
             title,
             style: AppTypography.premiumHeading(theme.textTheme.titleLarge)
-                .copyWith(color: const Color(0xFF10264A)),
+                .copyWith(color: const Color(0xFF0F2147)),
           ),
         ),
       ],
@@ -4012,7 +4081,7 @@ class _SurfaceCard extends StatelessWidget {
           border: Border.all(color: const Color(0xFFE7EDF4)),
           boxShadow: [
             BoxShadow(
-              color: const Color(0xFF10264A).withValues(alpha: .055),
+              color: const Color(0xFF0F2147).withValues(alpha: .055),
               blurRadius: 16,
               offset: const Offset(0, 7),
             ),
@@ -4220,4 +4289,37 @@ String _greeting(BuildContext context, DateTime now) {
   if (now.hour < 12) return l10n.homeGoodMorning;
   if (now.hour < 17) return l10n.homeGoodAfternoon;
   return l10n.homeGoodEvening;
+}
+
+class _DailyRing extends StatelessWidget {
+  const _DailyRing({required this.count, required this.target});
+  final int? count;
+  final int? target;
+
+  @override
+  Widget build(BuildContext context) {
+    final goal = target ?? 0;
+    final value = goal > 0 ? ((count ?? 0) / goal).clamp(0.0, 1.0).toDouble() : 0.0;
+    return Material(
+      color: const Color(0xFFFFF5D6),
+      borderRadius: BorderRadius.circular(20),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(20),
+        onTap: () => context.push('/daily'),
+        child: Padding(padding: const EdgeInsets.all(8),
+          child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+            Text('Daily goal', style: studyTitle.copyWith(fontSize: 13), textAlign: TextAlign.center),
+            const SizedBox(height: 14),
+            SizedBox.square(dimension: 56, child: Stack(fit: StackFit.expand, children: [
+              CircularProgressIndicator(value: value, strokeWidth: 6,
+                color: const Color(0xFFF59E0B), backgroundColor: const Color(0xFFFDE68A)),
+              Center(child: FittedBox(child: Text(goal > 0 ? '${(value * 100).round()}%' : '—', style: studyTitle))),
+            ])),
+            const SizedBox(height: 12),
+            Text(goal > 0 ? '${count ?? 0}/$goal' : context.l10n.homeRevision, textAlign: TextAlign.center),
+          ]),
+        ),
+      ),
+    );
+  }
 }

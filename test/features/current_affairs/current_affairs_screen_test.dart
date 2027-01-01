@@ -165,7 +165,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 50));
   }
 
-  testWidgets('shows full stories with summary and key points visible', (
+  testWidgets('opens a full story with key points from the daily brief', (
     tester,
   ) async {
     await pumpScreen(tester, feed: feedWithDay());
@@ -174,7 +174,10 @@ void main() {
     expect(find.text('Thursday, 3 Dec 2026'), findsOneWidget);
     expect(find.text('Scheme announced for farmers'), findsOneWidget);
     expect(find.text('The government announced a new scheme.'), findsOneWidget);
-    // Key points are readable without tapping the card.
+    expect(find.text('First fact'), findsNothing);
+    await tester.ensureVisible(find.text('Scheme announced for farmers'));
+    await tester.tap(find.text('Scheme announced for farmers'));
+    await tester.pumpAndSettle();
     expect(find.text('First fact'), findsOneWidget);
     expect(find.text('Second fact'), findsOneWidget);
     expect(find.text('Earlier schemes were smaller.'), findsOneWidget);
@@ -200,11 +203,11 @@ void main() {
     }
 
     final originalSummary = sizeOf(summary);
-    final originalTab = sizeOf('Stories');
+    final originalTab = sizeOf('Daily brief');
 
     await chooseSize('large');
     expect(sizeOf(summary), closeTo(originalSummary * 1.2, .001));
-    expect(sizeOf('Stories'), originalTab);
+    expect(sizeOf('Daily brief'), originalTab);
 
     await tester.tap(find.byKey(const Key('current-affairs-tab-quiz')));
     await tester.pumpAndSettle();
@@ -234,7 +237,7 @@ void main() {
     quickFacts: DayStoryFacts('Institution', [DayStoryNote('Founded', '1935')]),
   );
 
-  testWidgets('shows the story image, credit and lead without opening it', (
+  testWidgets('shows the story image, credit and lead in the story sheet', (
     tester,
   ) async {
     final recorder = ui.PictureRecorder();
@@ -253,12 +256,14 @@ void main() {
     addTearDown(() => cache.evict(provider));
 
     await pumpScreen(tester, feed: feedWithDay(), dayStories: [photoStory]);
+    await tester.ensureVisible(find.text('Photo story'));
+    await tester.tap(find.text('Photo story'));
     await tester.pumpAndSettle();
 
     expect(find.byType(Image), findsWidgets);
     expect(find.text('Photo caption'), findsOneWidget);
     expect(find.text('Photo credit'), findsOneWidget);
-    expect(find.text('The lead stays visible.'), findsOneWidget);
+    expect(find.text('The lead stays visible.'), findsWidgets);
     expect(find.text('Institution'), findsOneWidget);
     expect(find.text('Founded: 1935', findRichText: true), findsOneWidget);
     expect(tester.takeException(), isNull);
@@ -271,10 +276,12 @@ void main() {
     const provider = NetworkImage(photoUrl);
     cache.evict(provider);
     await pumpScreen(tester, feed: feedWithDay(), dayStories: [photoStory]);
+    await tester.ensureVisible(find.text('Photo story'));
+    await tester.tap(find.text('Photo story'));
     await tester.pumpAndSettle();
 
     expect(find.text('NATIONAL'), findsOneWidget);
-    expect(find.text('The lead stays visible.'), findsOneWidget);
+    expect(find.text('The lead stays visible.'), findsWidgets);
     expect(find.text('Photo caption'), findsNothing);
     expect(tester.takeException(), isNull);
   });
@@ -310,21 +317,12 @@ void main() {
   ) async {
     await pumpScreen(tester, feed: feedWithDay());
 
-    expect(find.text('November current affairs PDF'), findsNothing);
-    final page = find
-        .descendant(
-          of: find.byKey(const Key('current-affairs-scroll')),
-          matching: find.byType(Scrollable),
-        )
-        .first;
-    await tester.scrollUntilVisible(
-      find.text('November current affairs PDF'),
-      400,
-      scrollable: page,
-    );
-    expect(find.text('Earlier briefings and PDFs'), findsOneWidget);
-
-    tester.state<ScrollableState>(page).position.jumpTo(0);
+    expect(find.text('November current affairs PDF'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('current-affairs-tab-pdf')));
+    await tester.pumpAndSettle();
+    expect(find.text('November current affairs PDF'), findsOneWidget);
+    expect(find.text('Scheme announced for farmers'), findsNothing);
+    await tester.tap(find.byKey(const Key('current-affairs-tab-stories')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('current-affairs-day-2026-12-02')));
     await tester.pump();

@@ -243,9 +243,12 @@ final goRouterProvider = Provider<GoRouter>((ref) {
             routes: [
               GoRoute(
                 path: '/exams',
-                builder: (context, state) => const RegisteredMobilePageScreen(
+                builder: (context, state) => RegisteredMobilePageScreen(
                   slug: 'exams',
-                  nativeChild: ExamsScreen(),
+                  nativeChild: ExamsScreen(
+                    key: ValueKey(state.uri.toString()),
+                    initialQuery: state.uri.queryParameters['q'] ?? '',
+                  ),
                 ),
               ),
             ],
@@ -255,9 +258,12 @@ final goRouterProvider = Provider<GoRouter>((ref) {
             routes: [
               GoRoute(
                 path: '/current-affairs',
-                builder: (context, state) => const RegisteredMobilePageScreen(
+                builder: (context, state) => RegisteredMobilePageScreen(
                   slug: 'current-affairs',
-                  nativeChild: CurrentAffairsScreen(),
+                  nativeChild: CurrentAffairsScreen(
+                    key: ValueKey(state.uri.toString()),
+                    startQuiz: state.uri.queryParameters['tab'] == 'quiz',
+                  ),
                 ),
               ),
             ],
@@ -312,17 +318,28 @@ final goRouterProvider = Provider<GoRouter>((ref) {
         path: '/profile',
         parentNavigatorKey: _rootNavigatorKey,
         builder: (context, state) => Scaffold(
-          backgroundColor: const Color(0xFFFBFCFE),
+          backgroundColor: const Color(0xFFF8F9FB),
           appBar: AppBar(
-            title: const Text('Profile'),
-            backgroundColor: Colors.white,
-            foregroundColor: const Color(0xFF10264A),
+            centerTitle: true,
+            title: const Text('Profile', style: TextStyle(
+              fontSize: 20, fontWeight: FontWeight.w700, letterSpacing: -.4,
+            )),
+            leading: IconButton(
+              tooltip: MaterialLocalizations.of(context).backButtonTooltip,
+              icon: const Icon(Icons.chevron_left_rounded),
+              onPressed: () {
+                if (context.canPop()) {
+                  context.pop();
+                } else {
+                  context.go('/home');
+                }
+              },
+            ),
+            backgroundColor: const Color(0xFFF8F9FB),
+            foregroundColor: const Color(0xFF0F2147),
             surfaceTintColor: Colors.transparent,
             elevation: 0,
-            bottom: const PreferredSize(
-              preferredSize: Size.fromHeight(1),
-              child: Divider(height: 1, color: Color(0xFFE8EDF3)),
-            ),
+            scrolledUnderElevation: 0,
           ),
           body: const RegisteredMobilePageScreen(
             slug: 'profile',

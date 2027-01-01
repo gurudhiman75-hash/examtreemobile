@@ -389,7 +389,7 @@ void main() {
   });
 
   testWidgets(
-    'study cards remain below the Home banner with the phone navigation',
+    'study cards remain below the daily goal with the phone navigation',
     (tester) async {
       await pumpHome(
         tester,
@@ -400,7 +400,7 @@ void main() {
         showStudyDashboard: true,
       );
 
-      expect(find.text('Your Preparation\nStarts Here').hitTestable(), findsOneWidget);
+      expect(find.text('Daily goal').hitTestable(), findsOneWidget);
       expect(find.text('Start revision').hitTestable(), findsNothing);
       await tester.scrollUntilVisible(
         find.text('Continue Learning'),

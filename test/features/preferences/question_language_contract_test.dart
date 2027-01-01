@@ -14,7 +14,7 @@ void main() {
       'lib/features/profile/presentation/profile_screen.dart',
     ).readAsStringSync();
     final profile = File(
-      'lib/features/profile/presentation/profile_screen_v5.dart',
+      'lib/features/profile/presentation/profile_screen_v6.dart',
     ).readAsStringSync();
     final preference = File(
       'lib/features/preferences/presentation/providers/question_language_providers.dart',
@@ -24,10 +24,10 @@ void main() {
     expect(exams, contains('localizeQuestion(question, language)'));
     expect(results, contains('questionLanguageProvider.future'));
     expect(results, contains('localizeResult(result, language)'));
-    expect(profileEntry, contains("export 'profile_screen_v5.dart';"));
+    expect(profileEntry, contains("export 'profile_screen_v6.dart' show ProfileScreen;"));
     expect(profile, contains("Key('profile-question-language')"));
-    expect(profile, contains('title: context.l10n.questionLanguage'));
-    expect(profile, contains('subtitle: language.label'));
+    expect(profile, contains('title: Text(context.l10n.questionLanguage'));
+    expect(profile, contains('subtitle: Text(questionLanguage.label)'));
     expect(
       File('lib/l10n/app_en.arb').readAsStringSync(),
       contains('English is used when a translation is unavailable.'),
