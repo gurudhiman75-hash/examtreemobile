@@ -644,7 +644,7 @@ class _ResultCard extends StatelessWidget {
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(14),
                       ),
-                      textStyle: const TextStyle(fontWeight: FontWeight.w900),
+                      textStyle: Theme.of(context).textTheme.labelLarge?.copyWith(fontWeight: FontWeight.w700),
                     ),
                     icon: const Icon(Icons.fact_check_outlined),
                     label: Text(reviewLabel),
@@ -665,7 +665,7 @@ class _ResultCard extends StatelessWidget {
                               borderRadius: BorderRadius.circular(14),
                             ),
                             textStyle:
-                                const TextStyle(fontWeight: FontWeight.w800),
+                                Theme.of(context).textTheme.labelLarge?.copyWith(fontWeight: FontWeight.w700),
                           ),
                           icon: const Icon(Icons.replay_rounded),
                           label: Text(context.l10n.resultsRetake),
@@ -685,7 +685,7 @@ class _ResultCard extends StatelessWidget {
                               borderRadius: BorderRadius.circular(14),
                             ),
                             textStyle:
-                                const TextStyle(fontWeight: FontWeight.w900),
+                                Theme.of(context).textTheme.labelLarge?.copyWith(fontWeight: FontWeight.w700),
                           ),
                           icon: const Icon(Icons.replay_rounded),
                           label: Text(context.l10n.resultsRetake),

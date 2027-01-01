@@ -1036,7 +1036,7 @@ class _SeriesRailState extends State<_ConfiguredSeriesRail> {
                             style: studyTitle.copyWith(fontSize: 12))),
                           FilledButton(style: FilledButton.styleFrom(backgroundColor: studyNavy,
                               minimumSize: const Size(78, 34), shape: const StadiumBorder(),
-                              textStyle: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700)),
+                              textStyle: Theme.of(context).textTheme.labelLarge?.copyWith(fontSize: 13, fontWeight: FontWeight.w700)),
                             onPressed: () => onOpen(item), child: Text(context.l10n.homeExplore)),
                         ]),
                       ])),
@@ -3505,7 +3505,7 @@ class _SectionTitle extends StatelessWidget {
       ],
     );
     if (action != null && onAction == null) {
-      return Row(children: [Expanded(child: titleWidget), Flexible(child: Text(action!,
+      return Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [Flexible(child: titleWidget), const SizedBox(width: 8), Flexible(child: Text(action!,
         textAlign: TextAlign.end, style: const TextStyle(fontSize: 12, color: studyMuted)))]);
     }
     if (action == null || onAction == null) {

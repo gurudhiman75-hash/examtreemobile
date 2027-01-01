@@ -347,7 +347,7 @@ class _Offer extends ConsumerWidget {
       style: FilledButton.styleFrom(backgroundColor: const Color(0xFFFCD34D),
         foregroundColor: _navy, padding: const EdgeInsets.symmetric(horizontal: 14),
         shape: const StadiumBorder(), minimumSize: const Size(76, 36),
-        textStyle: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700)),
+        textStyle: Theme.of(context).textTheme.labelLarge?.copyWith(fontSize: 13, fontWeight: FontWeight.w700)),
       onPressed: () => context.push('/store'),
       child: Row(mainAxisSize: MainAxisSize.min, children: [
         Flexible(child: Text(offer == null ? context.l10n.homeSeeAll :
