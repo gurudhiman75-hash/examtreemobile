@@ -30,7 +30,7 @@ class StudyTabs extends StatelessWidget {
             selectedColor: studyNavy,
             shape: const StadiumBorder(),
             side: BorderSide(color: index == i ? studyNavy : studyLine),
-            labelStyle: TextStyle(color: index == i ? Colors.white : studyNavy,
+            labelStyle: Theme.of(context).textTheme.labelMedium?.copyWith(color: index == i ? Colors.white : studyNavy,
                 fontWeight: FontWeight.w700, fontSize: 13),
             onSelected: (_) => select(i),
           ),

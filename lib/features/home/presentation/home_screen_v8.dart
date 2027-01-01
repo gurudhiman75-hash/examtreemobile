@@ -2225,6 +2225,11 @@ class _ExamCategoryTile extends StatelessWidget {
     final theme = Theme.of(context);
     final radius = BorderRadius.circular(14);
     final embeddedBytes = _decodeEmbeddedOfficialIcon(item.embeddedIconBase64);
+    Widget pendingIcon(BuildContext context, Widget child, int? frame, bool synchronous) {
+      if (frame != null) return child;
+      return SizedBox.square(dimension: markSize,
+        child: Icon(item.icon, color: item.foreground, size: markSize * .8));
+    }
     final visual = embeddedBytes != null
         ? Image.memory(
             embeddedBytes,
@@ -2232,6 +2237,7 @@ class _ExamCategoryTile extends StatelessWidget {
             height: markSize,
             fit: BoxFit.contain,
             gaplessPlayback: true,
+            frameBuilder: pendingIcon,
             errorBuilder: (_, __, ___) =>
                 Icon(item.icon, color: item.foreground, size: markSize * .8),
           )
@@ -2243,7 +2249,8 @@ class _ExamCategoryTile extends StatelessWidget {
               width: markSize,
               height: markSize,
               fit: BoxFit.cover,
-              errorBuilder: (_, __, ___) =>
+              frameBuilder: pendingIcon,
+            errorBuilder: (_, __, ___) =>
                   Icon(item.icon, color: item.foreground, size: markSize * .8),
             ),
           )
@@ -2253,6 +2260,7 @@ class _ExamCategoryTile extends StatelessWidget {
             width: markSize,
             height: markSize,
             fit: BoxFit.contain,
+            frameBuilder: pendingIcon,
             errorBuilder: (_, __, ___) =>
                 Icon(item.icon, color: item.foreground, size: markSize * .8),
           )
