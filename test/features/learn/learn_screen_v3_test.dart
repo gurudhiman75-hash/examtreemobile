@@ -56,9 +56,10 @@ void main() {
     required List<LearningResourceSummary> resources,
     required List<Exam> freeTests,
     double textScale = 1,
+    Size size = const Size(390, 844),
   }) async {
     tester.view
-      ..physicalSize = const Size(390, 844)
+      ..physicalSize = size
       ..devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
@@ -77,7 +78,7 @@ void main() {
           theme: AppTheme.lightTheme,
           home: MediaQuery(
             data: MediaQueryData(
-              size: const Size(390, 844),
+              size: size,
               textScaler: TextScaler.linear(textScale),
               disableAnimations: true,
             ),
@@ -92,6 +93,29 @@ void main() {
     await tester.pump();
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 50));
+  }
+
+  for (final width in [320.0, 390.0]) {
+    testWidgets('Learn uses three equal columns at $width px', (tester) async {
+      await pumpLearn(tester, resources: const [], freeTests: const [], size: Size(width, 844));
+      Rect tile(String id) => tester.getRect(find.byKey(Key('learn-subject-$id')));
+      final first = tile('polity');
+      for (final row in [
+        ['polity', 'history', 'geography'],
+        ['economy', 'science', 'environment'],
+        ['world', 'punjab', 'computer'],
+        ['english', 'maths', 'reasoning'],
+      ]) {
+        for (final (index, id) in row.indexed) {
+          final rect = tile(id);
+          expect(rect.top, tile(row.first).top);
+          expect(rect.width, closeTo(first.width, .1));
+          expect(rect.left, closeTo(first.left + index * (first.width + 8), .1));
+          expect(rect.right, lessThanOrEqualTo(width));
+        }
+      }
+      expect(tester.takeException(), isNull);
+    });
   }
 
   testWidgets('learn prioritizes current affairs and free practice', (tester) async {
