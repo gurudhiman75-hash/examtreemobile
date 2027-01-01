@@ -57,6 +57,7 @@ class LearnSubjectScreen extends ConsumerStatefulWidget {
 
 class _LearnSubjectScreenState extends ConsumerState<LearnSubjectScreen> {
   String _query = '';
+  bool _searchOpen = false;
   int _filter = 0;
   final _search = TextEditingController();
 
@@ -208,6 +209,14 @@ class _LearnSubjectScreenState extends ConsumerState<LearnSubjectScreen> {
             ),
           ),
           actions: [
+            IconButton(
+              tooltip: MaterialLocalizations.of(context).searchFieldLabel,
+              icon: Icon(_searchOpen ? Icons.close : Icons.search),
+              onPressed: () => setState(() {
+                _searchOpen = !_searchOpen;
+                if (!_searchOpen) { _search.clear(); _query = ''; }
+              }),
+            ),
             if (hasNotes)
               Padding(
                 padding: const EdgeInsets.only(right: 12),
@@ -223,6 +232,14 @@ class _LearnSubjectScreenState extends ConsumerState<LearnSubjectScreen> {
                 decoration: BoxDecoration(color: studyNavy, borderRadius: BorderRadius.circular(20)),
                 padding: const EdgeInsets.all(16),
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Row(children: [
+                    const Icon(Icons.menu_book_rounded, color: studyAmber, size: 22),
+                    const SizedBox(width: 10),
+                    Expanded(child: Text(subject.name.of(language), style: studyTitle.copyWith(color: Colors.white))),
+                    Text('${(100 * completed / ready.length).round()}%',
+                      style: studyTitle.copyWith(color: studyAmber)),
+                  ]),
+                  const SizedBox(height: 8),
                   Text('${copy.practice}  ·  $completed/${ready.length}',
                     style: studyTitle.copyWith(color: Colors.white)),
                   const SizedBox(height: 10),
@@ -243,8 +260,8 @@ class _LearnSubjectScreenState extends ConsumerState<LearnSubjectScreen> {
               ),
               const SizedBox(height: 12),
             ],
-            TextField(
-              controller: _search,
+            if (_searchOpen) TextField(
+              autofocus: true, controller: _search,
               onChanged: (v) => setState(() => _query = v.trim().toLowerCase()),
               decoration: InputDecoration(
                 hintText: const LearnText('Search chapters', 'अध्याय खोजें', 'ਅਧਿਆਇ ਲੱਭੋ').of(language),
@@ -279,7 +296,7 @@ class _LearnSubjectScreenState extends ConsumerState<LearnSubjectScreen> {
                 collapsible: !filtering && groups.length > 1,
                 onToggle: (open) => setState(() => _opened[i] = open),
                 rowBuilder: (chapter, last) => _ChapterRow(
-                  chapter: chapter,
+                  chapter: chapter, number: all.expand((g) => g.chapters).toList().indexOf(chapter) + 1,
                   practice: practice,
                   progress: progress[chapter.id],
                   copy: copy,
@@ -456,7 +473,7 @@ class _GroupSection extends StatelessWidget {
 
 class _ChapterRow extends ConsumerWidget {
   const _ChapterRow({
-    required this.chapter,
+    required this.chapter, required this.number,
     required this.practice,
     required this.progress,
     required this.copy,
@@ -464,6 +481,7 @@ class _ChapterRow extends ConsumerWidget {
   });
 
   final _Chapter chapter;
+  final int number;
   final bool practice;
   final LearnPracticeProgress? progress;
   final LearnUiCopy copy;
@@ -502,6 +520,11 @@ class _ChapterRow extends ConsumerWidget {
         ),
         child: Row(
           children: [
+            CircleAvatar(radius: 16, backgroundColor: done ? const Color(0xFFDCFCE7) :
+                started ? const Color(0xFFFEF3C7) : const Color(0xFFF1F5F9),
+              child: done ? const Icon(Icons.check, size: 16, color: learnDoneColor) :
+                FittedBox(child: Text(number.toString().padLeft(2,'0'), style: studyTitle.copyWith(fontSize: 12)))),
+            const SizedBox(width: 8),
             Expanded(
               child: Text(
                 chapter.title,

@@ -107,9 +107,9 @@ class _ResultsScreenState extends ConsumerState<ResultsScreen> {
         slivers: [
           SliverPadding(
             padding: const EdgeInsets.fromLTRB(
-              10,
+              16,
               AppSpacing.sm,
-              10,
+              16,
               AppSpacing.xxl,
             ),
             sliver: SliverList.list(
@@ -122,8 +122,26 @@ class _ResultsScreenState extends ConsumerState<ResultsScreen> {
                     compact: true,
                   ),
                 ] else ...[
-                  StudyTabs(const ['Overview', 'Subjects', 'Test history'], _tab,
-                    (i) => setState(() => _tab = i)),
+                  Container(
+                    padding: const EdgeInsets.all(4),
+                    decoration: BoxDecoration(color: Colors.white, border: Border.all(color: studyLine),
+                      borderRadius: BorderRadius.circular(26)),
+                    child: Row(children: [
+                      for (final (index, title) in const ['Overview','Subjects','Test history'].indexed)
+                        Expanded(child: Semantics(selected: _tab == index, button: true,
+                          child: InkWell(onTap: () => setState(() => _tab = index),
+                            borderRadius: BorderRadius.circular(22),
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(vertical: 10),
+                              decoration: BoxDecoration(color: _tab == index ? studyNavy : Colors.transparent,
+                                borderRadius: BorderRadius.circular(22)),
+                              child: Text(title, textAlign: TextAlign.center,
+                                style: studyTitle.copyWith(fontSize: 12,
+                                  color: _tab == index ? Colors.white : studyMuted)),
+                            )),
+                        )),
+                    ]),
+                  ),
                   const SizedBox(height: 12),
                   if (_tab == 1)
                     _SubjectScores(results)
@@ -146,7 +164,7 @@ class _ResultsScreenState extends ConsumerState<ResultsScreen> {
                     ),
                   _PerformanceHero(
                     key: const Key('results-performance-snapshot'),
-                    summary: summary,
+                    summary: summary, results: latest,
                   ),
                   const SizedBox(height: AppSpacing.md),
                   const PromotionPlacementView(
@@ -156,7 +174,7 @@ class _ResultsScreenState extends ConsumerState<ResultsScreen> {
                   const SizedBox(height: AppSpacing.lg),
                   if (mistakes > 0)
                     StudyAction('$mistakes incorrect answers', 'Open quick revision',
-                      Icons.replay_rounded, () => context.push('/quick-revision?minutes=5'), gold: true),
+                      Icons.replay_rounded, () => context.push('/quick-revision?minutes=5'), dark: true),
                   Row(children: [
                     const Expanded(child: Text('Recent tests', style: studyTitle)),
                     TextButton(onPressed: () => setState(() => _tab = 2),
@@ -248,180 +266,50 @@ class _ResultsScreenState extends ConsumerState<ResultsScreen> {
 }
 
 class _PerformanceHero extends StatelessWidget {
-  const _PerformanceHero({super.key, required this.summary});
-
+  const _PerformanceHero({super.key, required this.summary, required this.results});
   final ResultHistorySummary summary;
+  final List<Result> results;
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final average = summary.averageScore.clamp(0, 100).toDouble();
-    return Container(
-      padding: const EdgeInsets.fromLTRB(16, 15, 16, 15),
-      decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          colors: [
-            Color(0xFF0F2147),
-            Color(0xFF182F5B),
-            Color(0xFF1C3968),
-          ],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
-        borderRadius: BorderRadius.circular(24),
-        boxShadow: [
-          BoxShadow(
-            color: const Color(0xFF062D5C).withValues(alpha: .14),
-            blurRadius: 22,
-            offset: const Offset(0, 9),
-          ),
-        ],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            'YOUR PERFORMANCE',
-            style: theme.textTheme.labelSmall?.copyWith(
-              color: const Color(0xFFFCD34D),
-              fontWeight: FontWeight.w900,
-              letterSpacing: 0.8,
-            ),
-          ),
-          const SizedBox(height: AppSpacing.sm),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.center,
-            children: [
-              SizedBox(
-                width: 82,
-                height: 82,
-                child: Stack(
-                  fit: StackFit.expand,
-                  children: [
-                    CircularProgressIndicator(
-                      value: average / 100,
-                      strokeWidth: 8,
-                      strokeCap: StrokeCap.round,
-                      backgroundColor: Colors.white.withValues(alpha: 0.18),
-                      color: const Color(0xFFFCD34D),
-                    ),
-                    Center(
-                      child: Text(
-                        '${average.round()}%',
-                        style: theme.textTheme.titleLarge?.copyWith(
-                          color: const Color(0xFFFCD34D),
-                          fontWeight: FontWeight.w900,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(width: AppSpacing.lg),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      context.l10n.resultsAverageScore,
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: Colors.white.withValues(alpha: 0.75),
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                    const SizedBox(height: AppSpacing.xs),
-                    Text(
-                      context.l10n.resultsAttemptsCompleted(summary.totalAttempts),
-                      style: theme.textTheme.titleMedium?.copyWith(
-                        color: Colors.white,
-                        fontWeight: FontWeight.w900,
-                        height: 1.25,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 14),
-          LayoutBuilder(
-            builder: (context, constraints) {
-              final largeText = MediaQuery.textScalerOf(context).scale(1) > 1.5;
-              final items = [
-                _HeroMetric(
-                  value: '${summary.bestScore.round()}%',
-                  label: context.l10n.resultsBestScore,
-                ),
-                _HeroMetric(
-                  value: '${summary.averageAccuracy.round()}%',
-                  label: context.l10n.resultAccuracy,
-                ),
-              ];
-              if (largeText) {
-                return Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    items[0],
-                    const SizedBox(height: AppSpacing.sm),
-                    items[1],
-                  ],
-                );
-              }
-              return Row(
-                children: [
-                  Expanded(child: items[0]),
-                  const SizedBox(width: AppSpacing.sm),
-                  Expanded(child: items[1]),
-                ],
-              );
-            },
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _HeroMetric extends StatelessWidget {
-  const _HeroMetric({required this.value, required this.label});
-
-  final String value;
-  final String label;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Container(
-      padding: const EdgeInsets.symmetric(
-        horizontal: AppSpacing.md,
-        vertical: AppSpacing.sm,
-      ),
-      decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.12),
-        borderRadius: BorderRadius.circular(16),
-      ),
-      child: Row(
-        children: [
-          Text(
-            value,
-            style: theme.textTheme.titleMedium?.copyWith(
-              color: Colors.white,
-              fontWeight: FontWeight.w900,
-            ),
-          ),
-          const SizedBox(width: AppSpacing.sm),
-          Expanded(
-            child: Text(
-              label,
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: Colors.white.withValues(alpha: 0.78),
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
+    final times = results.expand((r) => r.questionReview)
+        .map((q) => q.timeTakenSeconds).whereType<int>().where((n) => n > 0);
+    final percentile = results.first.percentile;
+    final metrics = [
+      (Icons.track_changes, const Color(0xFF059669),
+        percentile == null ? '${summary.averageAccuracy.round()}%' : '${percentile.round()}%ile',
+        percentile == null ? context.l10n.resultAccuracy : 'Percentile'),
+      (Icons.timer_outlined, const Color(0xFF2563EB),
+        times.isEmpty ? '${summary.averageScore.round()}%' : '${(times.reduce((a,b) => a+b) / times.length).round()}s',
+        times.isEmpty ? context.l10n.resultsAverageScore : 'Avg / Q'),
+      (Icons.local_fire_department_outlined, const Color(0xFFD97706),
+        '${summary.totalAttempts}', 'Tests done'),
+    ];
+    return Column(children: [
+      IntrinsicHeight(child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        for (final (icon, color, value, label) in metrics)
+          Expanded(child: Container(
+            margin: const EdgeInsets.symmetric(horizontal: 3),
+            decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: studyLine)),
+            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 12),
+            child: Wrap(spacing: 5, runSpacing: 4, alignment: WrapAlignment.center,
+              crossAxisAlignment: WrapCrossAlignment.center, children: [
+                Container(padding: const EdgeInsets.all(7),
+                  decoration: BoxDecoration(color: color.withValues(alpha: .09),
+                    borderRadius: BorderRadius.circular(10)),
+                  child: Icon(icon, color: color, size: 16)),
+                Column(mainAxisSize: MainAxisSize.min, children: [
+                  Text(value, style: studyTitle.copyWith(fontSize: 14)),
+                  Text(label, textAlign: TextAlign.center, style: const TextStyle(fontSize: 10.5, color: studyMuted)),
+                ]),
+              ]),
+          )),
+      ])),
+      const SizedBox(height: 6),
+      Text(context.l10n.resultsAttemptsCompleted(summary.totalAttempts),
+        style: const TextStyle(color: studyMuted, fontSize: 12)),
+    ]);
   }
 }
 

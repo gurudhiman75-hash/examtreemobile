@@ -63,8 +63,8 @@ class AttemptResultView extends StatelessWidget {
     final cards = <Widget>[
       _Header(result: result),
       _ScoreHero(summary: summary),
-      if (summary.trend.length >= 2) _TrendCard(summary: summary),
       if (summary.total > 0) _OutcomeCard(summary: summary),
+      if (summary.trend.length >= 2) _TrendCard(summary: summary),
       if (summary.sections.isNotEmpty) ..._sectionCards(summary),
       if (summary.hasTiming &&
           summary.sections.where((s) => s.seconds != null).length >= 2)
@@ -598,65 +598,20 @@ class _OutcomeCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          ClipRRect(
-            borderRadius: BorderRadius.circular(7),
-            child: SizedBox(
-              height: 14,
-              child: Row(
-                children: [
-                  for (var i = 0; i < rows.length; i++)
-                    if (rows[i].$3 > 0)
-                      Expanded(
-                        flex: rows[i].$3,
-                        child: Container(
-                          margin: EdgeInsets.only(left: i == 0 ? 0 : 2),
-                          color: rows[i].$1,
-                        ),
-                      ),
-                ],
-              ),
-            ),
-          ),
-          const SizedBox(height: AppSpacing.md),
-          for (final row in rows)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 12),
-              child: Row(
-                children: [
-                  _swatch(row.$1),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Text(
-                      row.$2,
-                      style: const TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w700,
-                        color: ResultPalette.ink,
-                      ),
-                    ),
-                  ),
-                  Text(
-                    '${row.$3}',
-                    style: const TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w800,
-                      color: ResultPalette.ink,
-                    ),
-                  ),
-                  SizedBox(
-                    width: 48,
-                    child: Text(
-                      formatPercent(row.$3 / total * 100),
-                      textAlign: TextAlign.right,
-                      style: const TextStyle(
-                        fontSize: 13,
-                        color: ResultPalette.muted,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
+          IntrinsicHeight(child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            for (final (color, label, count) in rows)
+              Expanded(child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 12),
+                margin: const EdgeInsets.symmetric(horizontal: 3),
+                decoration: BoxDecoration(color: color.withValues(alpha: .10),
+                  borderRadius: BorderRadius.circular(14)),
+                child: Column(children: [
+                  Text('$count', style: studyTitle.copyWith(fontSize: 21)),
+                  Text(label, textAlign: TextAlign.center, style: studyTitle.copyWith(fontSize: 12)),
+                  Text(formatPercent(count / total * 100), style: const TextStyle(fontSize: 11, color: studyMuted)),
+                ]),
+              )),
+          ])),
           if (skippedSection != null) ...[
             const SizedBox(height: AppSpacing.xs),
             _Insight(

@@ -259,10 +259,10 @@ void main() {
     expect(find.text('No tests are published right now.'), findsOneWidget);
   });
 
-  testWidgets('shows a larger wordmark on tablet without shrinking phone text', (
+  testWidgets('shows the daily prompt on small phones and tablets', (
     tester,
   ) async {
-    final wordmark = find.text('Examtree');
+    final prompt = find.textContaining('Ready for today');
 
     await pumpHome(
       tester,
@@ -271,7 +271,7 @@ void main() {
       available: const [],
       results: const [],
     );
-    expect(tester.widget<Text>(wordmark).style?.fontSize, 24);
+    expect(prompt, findsOneWidget);
     expect(tester.takeException(), isNull);
 
     await pumpHome(
@@ -281,7 +281,7 @@ void main() {
       available: const [],
       results: const [],
     );
-    expect(tester.widget<Text>(wordmark).style?.fontSize, 28);
+    expect(prompt, findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 

@@ -1,3 +1,4 @@
+import '../../../shared/widgets/study_ui.dart' show Parliament;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -359,7 +360,7 @@ class _Offer extends ConsumerWidget {
         boxShadow: const [BoxShadow(color: Color(0x290F2147), blurRadius: 18, offset: Offset(0,6))]),
       child: Stack(children: [
         const Positioned(right: -20, bottom: -4, child: CustomPaint(
-          size: Size(192, 112), painter: _Parliament())),
+          size: Size(192, 112), painter: Parliament())),
         Padding(padding: const EdgeInsets.all(16), child: Row(children: [
           Expanded(flex: 2, child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Container(padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
@@ -379,32 +380,6 @@ class _Offer extends ConsumerWidget {
       ]),
     );
   }
-}
-
-class _Parliament extends CustomPainter {
-  const _Parliament();
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final pen = Paint()..style = PaintingStyle.stroke..strokeWidth = 1.4
-      ..color = const Color(0x3393C5FD);
-    canvas.scale(size.width / 240, size.height / 130);
-    canvas.drawPath(Path()
-      ..moveTo(126, 28)..lineTo(126, 10)..lineTo(143, 15)..lineTo(126, 20)
-      ..moveTo(74,54)..cubicTo(74,31,96,24,126,24)..cubicTo(156,24,178,31,178,54)
-      ..moveTo(112,124)..lineTo(112,102)..cubicTo(112,95,118,90,126,90)
-      ..cubicTo(134,90,140,95,140,102)..lineTo(140,124)
-      ..moveTo(16,124)..lineTo(230,124), pen);
-    canvas.drawOval(const Rect.fromLTRB(24,41,228,71), pen);
-    canvas.drawOval(const Rect.fromLTRB(24,51,228,77), pen);
-    for (final p in const [Offset(30,62),Offset(54,69),Offset(80,73),Offset(106,75),
-        Offset(132,75),Offset(158,74),Offset(184,71),Offset(210,65)]) {
-      canvas.drawLine(p, Offset(p.dx,124), pen);
-    }
-  }
-
-  @override
-  bool shouldRepaint(_Parliament oldDelegate) => false;
 }
 
 class _Reminder extends ConsumerStatefulWidget {

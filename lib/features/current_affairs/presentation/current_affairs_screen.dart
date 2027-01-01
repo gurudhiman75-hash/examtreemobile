@@ -171,9 +171,9 @@ class _CurrentAffairsScreenState extends ConsumerState<CurrentAffairsScreen> {
                 if (_tab == _Tab.stories && day?.quiz != null && pdfs.isNotEmpty) ...[
                   StudyPair(
                     StudyAction('Daily CA Quiz', 'Start quiz', Icons.track_changes_rounded,
-                      () => setState(() => _tab = _Tab.quiz), dark: true),
-                    StudyAction(pdfs.first.title, 'Open PDF', Icons.picture_as_pdf_outlined,
-                      () => _open(pdfs.first), gold: true),
+                      () => setState(() => _tab = _Tab.quiz), dark: true, cta: 'Start'),
+                    StudyAction(pdfs.first.title, 'PDF', Icons.picture_as_pdf_outlined,
+                      () => _open(pdfs.first), gold: true, cta: 'Open PDF'),
                   ),
                   const SizedBox(height: 14),
                 ],
@@ -459,14 +459,14 @@ class _TabSwitch extends StatelessWidget {
           label: label,
           child: InkWell(
             key: Key('current-affairs-tab-${value.name}'),
-            borderRadius: BorderRadius.circular(11),
+            borderRadius: BorderRadius.circular(22),
             onTap: () => onChanged(value),
             child: Container(
               constraints: const BoxConstraints(minHeight: 44),
               alignment: Alignment.center,
               decoration: BoxDecoration(
-                color: on ? Colors.white : Colors.transparent,
-                borderRadius: BorderRadius.circular(11),
+                color: on ? studyNavy : Colors.white,
+                borderRadius: BorderRadius.circular(22),
                 boxShadow: on
                     ? [
                         BoxShadow(
@@ -482,7 +482,7 @@ class _TabSwitch extends StatelessWidget {
                 style: TextStyle(
                   fontSize: 12,
                   fontWeight: FontWeight.w700,
-                  color: on ? _navy : _muted,
+                  color: on ? Colors.white : _muted,
                 ),
               ),
             ),
@@ -494,7 +494,7 @@ class _TabSwitch extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(4),
       decoration: BoxDecoration(
-        color: const Color(0xFFE9EDF4),
+        color: Colors.transparent,
         borderRadius: BorderRadius.circular(14),
       ),
       child: Row(
@@ -502,6 +502,7 @@ class _TabSwitch extends StatelessWidget {
           item(_Tab.stories, 'Daily brief'),
           const SizedBox(width: 4),
           item(_Tab.quiz, 'Quizzes'),
+          const SizedBox(width: 4),
           item(_Tab.pdf, 'PDFs'),
         ],
       ),
