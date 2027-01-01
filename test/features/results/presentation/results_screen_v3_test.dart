@@ -118,6 +118,8 @@ void main() {
     expect(find.byKey(const Key('results-performance-snapshot')), findsOneWidget);
     expect(find.text('2 attempts completed'), findsOneWidget);
     expect(find.text('Recent tests'), findsOneWidget);
+    await tester.ensureVisible(find.text('Test history'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Test history'));
     await tester.pumpAndSettle();
     expect(find.text('Attempt history'), findsOneWidget);
@@ -187,6 +189,8 @@ void main() {
       ],
     );
 
+    await tester.ensureVisible(find.text('Test history'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Test history'));
     await tester.pumpAndSettle();
     await tester.enterText(find.byKey(const Key('results-search')), 'railway');

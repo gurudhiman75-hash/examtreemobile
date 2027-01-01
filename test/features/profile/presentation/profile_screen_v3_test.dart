@@ -1,3 +1,6 @@
+import 'package:examtree/features/exam_preferences/domain/exam_preferences.dart';
+import 'package:examtree/features/exam_preferences/presentation/providers/exam_preferences_providers.dart';
+import 'package:examtree/features/store/presentation/providers/store_providers.dart';
 import 'package:examtree/core/theme/app_theme.dart';
 import 'package:examtree/features/auth/presentation/providers/auth_providers.dart';
 import 'package:examtree/core/models/result_model.dart';
@@ -20,6 +23,12 @@ void main() {
           authStateChangesProvider.overrideWith(
             (ref) => Stream<User?>.value(null),
           ),
+          storeProductsProvider.overrideWith((ref) async => const []),
+          examPreferenceSnapshotProvider.overrideWith((ref) async =>
+              const ExamPreferenceSnapshot(
+                catalogue: ExamTargetCatalogue(families: [], exams: [], maxSelectedExams: 12),
+                preferences: LearnerExamPreferences(selectedExamIds: [], maxSelectedExams: 12),
+              )),
           userResultsProvider.overrideWith((ref) async => results),
         ],
         child: MaterialApp(

@@ -176,7 +176,7 @@ class HomeScreen extends ConsumerWidget {
                 StudyPair(
                   LearnResumeCard(compact: true, fallback: StudyAction(
                     active.isEmpty ? context.l10n.homeLearn : active.first.title,
-                    active.isEmpty ? context.l10n.homeContinueLearning : context.l10n.homeTests,
+                    active.isEmpty ? context.l10n.homeExplore : context.l10n.homeTests,
                     Icons.play_circle_outline_rounded,
                     () {
                       if (active.isEmpty) {

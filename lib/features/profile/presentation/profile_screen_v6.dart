@@ -183,7 +183,7 @@ class ProfileScreen extends ConsumerWidget {
                     label: Row(mainAxisSize: MainAxisSize.min, children: [
                       Icon(icon, size: 14, color: color),
                       const SizedBox(width: 4),
-                      Flexible(child: Text(text, style: _title.copyWith(fontSize: 12,
+                      Flexible(child: Text(text, style: Theme.of(context).textTheme.labelMedium?.copyWith(color: _navy, fontSize: 12,
                         fontWeight: FontWeight.w600))),
                     ]),
                   ),
