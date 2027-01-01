@@ -130,10 +130,11 @@ class _ExamsScreenState extends ConsumerState<ExamsScreen> {
       '${item.name} ${item.examName} ${item.examFamilyName}'.toLowerCase()
         .contains(_query.trim().toLowerCase())).take(4).toList();
 
-    Widget start(Exam exam, bool dark) => StudyAction(exam.title,
-      '${exam.totalQuestions} Qs · ${exam.durationInSeconds ~/ 60} min',
-      Icons.play_circle_outline_rounded,
-      () => context.push('/exam-details', extra: exam.id), dark: dark, gold: !dark, cta: 'Start');
+    Widget start(Exam exam, bool dark) => _FreeTestCard(
+      exam: exam,
+      dark: dark,
+      onTap: () => context.push('/exam-details', extra: exam.id),
+    );
 
     return RefreshIndicator(
       onRefresh: _refresh,
@@ -236,7 +237,7 @@ class _ExamsScreenState extends ConsumerState<ExamsScreen> {
                           leading: const CircleAvatar(backgroundColor: Color(0xFFFFF5D6),
                             child: Icon(Icons.workspace_premium_outlined, color: studyNavy)),
                           title: Text(pack.name, style: studyTitle.copyWith(fontSize: 15)),
-                          subtitle: Text('${pack.examName} · ${pack.liveTestCount} tests'),
+                          subtitle: Text("${pack.examName} · ${pack.liveTestCount} ${pack.liveTestCount == 1 ? 'test' : 'tests'}"),
                           trailing: const Icon(Icons.chevron_right_rounded),
                           onTap: () => context.push('/test-series?id=${Uri.encodeQueryComponent(pack.id)}'),
                         )),
@@ -302,6 +303,72 @@ class _ExamsScreenState extends ConsumerState<ExamsScreen> {
   }
 }
 
+class _FreeTestCard extends StatelessWidget {
+  const _FreeTestCard({required this.exam, required this.dark, required this.onTap});
+
+  final Exam exam;
+  final bool dark;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final radius = BorderRadius.circular(16);
+    final foreground = dark ? Colors.white : studyNavy;
+    final buttonText = dark ? studyNavy : Colors.white;
+    return Material(
+      color: dark ? studyNavy : Colors.white,
+      clipBehavior: Clip.antiAlias,
+      shape: RoundedRectangleBorder(
+        borderRadius: radius,
+        side: BorderSide(color: dark ? studyNavy : studyLine),
+      ),
+      child: InkWell(
+        onTap: onTap,
+        child: Stack(fit: StackFit.passthrough, children: [
+          if (dark)
+            const Positioned(right: -32, top: 0,
+              child: CustomPaint(size: Size(132, 90), painter: Parliament())),
+          Padding(
+            padding: const EdgeInsets.all(14),
+            child: IntrinsicHeight(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                  decoration: BoxDecoration(
+                    color: dark ? const Color(0xFF164663) : const Color(0xFFECFDF5),
+                    borderRadius: BorderRadius.circular(16),
+                  ),
+                  child: Text('FREE', style: TextStyle(
+                    fontSize: 10, fontWeight: FontWeight.w700,
+                    color: dark ? const Color(0xFF91FBD6) : const Color(0xFF047857),
+                  )),
+                ),
+                const SizedBox(height: 8),
+                Text(exam.title, style: studyTitle.copyWith(fontSize: 14, color: foreground)),
+                const SizedBox(height: 3),
+                Text('${exam.totalQuestions} Qs · ${exam.durationInSeconds ~/ 60} min',
+                  style: TextStyle(fontSize: 11, color: dark ? const Color(0xFFBFDBFE) : studyMuted)),
+                const Spacer(),
+                const SizedBox(height: 12),
+                Container(
+                  padding: const EdgeInsets.symmetric(vertical: 8),
+                  decoration: BoxDecoration(color: dark ? studyAmber : studyNavy,
+                    borderRadius: BorderRadius.circular(22)),
+                  child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                    Flexible(child: Text('Start', style: studyTitle.copyWith(fontSize: 12, color: buttonText))),
+                    const SizedBox(width: 4),
+                    Icon(Icons.play_arrow_rounded, size: 15, color: buttonText),
+                  ]),
+                ),
+              ]),
+            ),
+          ),
+        ]),
+      ),
+    );
+  }
+}
+
 class _CategoryTabs extends StatelessWidget {
   const _CategoryTabs({
     required this.categories,
@@ -317,7 +384,7 @@ class _CategoryTabs extends StatelessWidget {
   Widget build(BuildContext context) {
     final items = <String?>[null, ...categories];
     return SizedBox(
-      height: 44,
+      height: MediaQuery.textScalerOf(context).scale(1) > 1.5 ? 56 : 44,
       child: ListView.separated(
         key: const Key('tests-category-tabs'),
         scrollDirection: Axis.horizontal,
@@ -331,8 +398,9 @@ class _CategoryTabs extends StatelessWidget {
             key: Key('tests-category-' + (category ?? 'all')),
             label: Text(category ?? 'All'),
             selected: selected,
-            selectedColor: const Color(0xFF1C3968),
-            backgroundColor: const Color(0xFFF3F6F9),
+            showCheckmark: false,
+            selectedColor: studyNavy,
+            backgroundColor: Colors.white,
             side: BorderSide(
               color: selected
                   ? const Color(0xFF1C3968)
@@ -340,7 +408,8 @@ class _CategoryTabs extends StatelessWidget {
             ),
             labelStyle: TextStyle(
               color: selected ? Colors.white : const Color(0xFF334155),
-              fontWeight: selected ? FontWeight.w800 : FontWeight.w700,
+              fontSize: 12,
+              fontWeight: FontWeight.w700,
             ),
             shape: const StadiumBorder(),
             onSelected: (_) => onChanged(category),

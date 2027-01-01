@@ -106,13 +106,7 @@ class _ShelfState extends ConsumerState<LearnSubjectShelf> {
         const SizedBox(height: 12),
         if (filter != 2) ...[
           _ShelfHeading(copy.generalKnowledge, learnGeneralKnowledgeSubjects.length),
-          _TileGrid(
-            subjects: learnGeneralKnowledgeSubjects.where((s) => s.id != 'punjab').toList(),
-            language: language, copy: copy,
-          ),
-          const SizedBox(height: 10),
-          for (final tile in learnGeneralKnowledgeSubjects.where((s) => s.id == 'punjab'))
-            _SubjectTile(subject: tile, language: language, copy: copy),
+          _TileGrid(subjects: learnGeneralKnowledgeSubjects, language: language, copy: copy),
           const SizedBox(height: 18),
         ],
         if (filter != 1) ...[
@@ -156,9 +150,9 @@ class _TileGrid extends StatelessWidget {
     final scale = MediaQuery.textScalerOf(context).scale(1);
     return LayoutBuilder(
       builder: (context, constraints) {
-        final columns = subjects.length == 3
-            ? (constraints.maxWidth / (92 * scale)).floor().clamp(1, 3).toInt()
-            : constraints.maxWidth >= 302 * scale ? 2 : 1;
+        // Keep a three-column phone grid, allowing more space for large text.
+        final columns = ((constraints.maxWidth + 8) / (82 * scale + 8))
+            .floor().clamp(1, 3).toInt();
         return Column(
           children: [
             for (var start = 0; start < subjects.length; start += columns) ...[
@@ -168,7 +162,7 @@ class _TileGrid extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     for (var i = start; i < start + columns; i++) ...[
-                      if (i > start) const SizedBox(width: 10),
+                      if (i > start) const SizedBox(width: 8),
                       Expanded(
                         child: i < subjects.length
                             ? _SubjectTile(
@@ -205,7 +199,6 @@ class _SubjectTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final open = subject.isOpen;
     final featured = subject.id == 'punjab';
-    final row = learnGeneralKnowledgeSubjects.contains(subject);
     final color = switch (subject.id) {
       'polity' || 'computer' => const Color(0xFF2563EB),
       'geography' || 'environment' => const Color(0xFF047857),
@@ -231,37 +224,38 @@ class _SubjectTile extends StatelessWidget {
               ? () => context.push('/learn-subject?id=${subject.id}')
               : null,
           child: Padding(
-            padding: EdgeInsets.symmetric(vertical: 12, horizontal: row ? 9 : 5),
-            child: Flex(
-              direction: row ? Axis.horizontal : Axis.vertical,
-              mainAxisSize: MainAxisSize.min,
+            padding: const EdgeInsets.symmetric(vertical: 11, horizontal: 5),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
               children: [
-
                 Container(
-                  decoration: BoxDecoration(color: color.withValues(alpha: .10),
-                    borderRadius: BorderRadius.circular(13)),
+                  decoration: BoxDecoration(
+                    color: color.withValues(alpha: .10),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
                   padding: const EdgeInsets.all(8),
-                  child: Icon(subject.icon, size: row ? 21 : 18, color: color),
+                  child: Icon(subject.icon, size: 20, color: color),
                 ),
-                SizedBox(width: row ? 8 : 0, height: 8),
-                Flexible(fit: row ? FlexFit.tight : FlexFit.loose, child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: row ? CrossAxisAlignment.start : CrossAxisAlignment.center,
-                  children: [
-                    Text(subject.name.of(language), maxLines: 2, overflow: TextOverflow.ellipsis, textAlign: row ? TextAlign.start : TextAlign.center,
-                      style: studyTitle.copyWith(fontSize: row ? 13.5 : 13, fontWeight: FontWeight.w700)),
-                    const SizedBox(height: 3),
-                    Text(switch (subject.content) {
-                      LearnSubjectContent.notesAndPractice => copy.notesAndPractice,
-                      LearnSubjectContent.practice => copy.practice,
-                      LearnSubjectContent.comingSoon => copy.comingSoon,
-                    }, textAlign: row ? TextAlign.start : TextAlign.center,
-                      style: const TextStyle(color: learnMutedColor, fontSize: 11,
-                        fontWeight: FontWeight.w600)),
-                  ],
-                )),
-                if (row) Icon(featured ? Icons.arrow_forward_rounded : Icons.chevron_right_rounded,
-                  size: 16, color: featured ? const Color(0xFFB45309) : const Color(0xFF94A3B8)),
+                const SizedBox(height: 7),
+                Text(
+                  subject.name.of(language),
+                  textAlign: TextAlign.center,
+                  style: studyTitle.copyWith(fontSize: 13, fontWeight: FontWeight.w700),
+                ),
+                const SizedBox(height: 3),
+                Text(
+                  switch (subject.content) {
+                    LearnSubjectContent.notesAndPractice => copy.notesAndPractice,
+                    LearnSubjectContent.practice => copy.practice,
+                    LearnSubjectContent.comingSoon => copy.comingSoon,
+                  },
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    color: open ? color : learnMutedColor,
+                    fontSize: 11,
+                    fontWeight: open ? FontWeight.w600 : FontWeight.w500,
+                  ),
+                ),
               ],
             ),
           ),

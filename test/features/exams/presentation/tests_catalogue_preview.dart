@@ -1,5 +1,8 @@
 import 'dart:io';
 
+import 'package:examtree/features/promotions/domain/promotion_campaign.dart';
+import 'package:examtree/features/promotions/presentation/providers/promotion_providers.dart';
+
 import 'package:examtree/core/models/exam_model.dart';
 import 'package:examtree/core/theme/app_theme.dart';
 import 'package:examtree/features/exams/domain/exam_catalog.dart';
@@ -303,9 +306,24 @@ void main() {
     Map<String, dynamic>? seriesDetailBody,
   }) async {
     await configurePhone(tester);
+    Exam freeTest(String id, String title, String category) => Exam(
+      id: id, title: title, category: category, description: '',
+      durationInSeconds: 900, totalQuestions: 20, totalMarks: 20,
+      maxAttempts: 3, negativeMarking: 0.25, difficulty: 'Medium',
+      status: 'published', createdAt: now, updatedAt: now,
+    );
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
+          availableExamsProvider.overrideWith((ref) async => catalog == snapshot
+              ? [
+                  freeTest('test-1', 'Polity Quick Drill', 'SSC'),
+                  freeTest('test-2', 'Reasoning Practice', 'Banking'),
+                ]
+              : <Exam>[]),
+          inProgressExamsProvider.overrideWith((ref) async => <Exam>[]),
+          promotionsForPlacementProvider(PromotionPlacement.tests)
+              .overrideWith((ref) async => const <PromotionCampaign>[]),
           if (catalog != null)
             examCatalogProvider.overrideWith((ref) async => catalog),
           if (details != null)
@@ -340,11 +358,12 @@ void main() {
       tester,
       catalog: snapshot,
       child: Scaffold(
-        appBar: AppBar(title: const Text('Exams')),
+        appBar: AppBar(title: const Text('Tests')),
         body: const ExamsScreen(),
       ),
     );
 
+    expect(find.text('Start free now'), findsOneWidget);
     await expectLater(
       find.byType(Scaffold).first,
       matchesGoldenFile('previews/tests_categories_390x844.png'),
@@ -386,7 +405,7 @@ void main() {
         series: [],
       ),
       child: Scaffold(
-        appBar: AppBar(title: const Text('Exams')),
+        appBar: AppBar(title: const Text('Tests')),
         body: const ExamsScreen(),
       ),
     );
