@@ -38,11 +38,15 @@ void main() {
       await tester.pumpAndSettle();
 
       final bar = find.byType(ExamTreeBottomNavigation);
-      final icons = find.descendant(of: bar, matching: find.byType(Icon));
-      expect(icons, findsNWidgets(5));
-      final top = tester.getTopLeft(icons.first).dy;
-      for (var i = 1; i < 5; i++) {
-        expect(tester.getTopLeft(icons.at(i)).dy, top);
+      Finder glyph(int index) => find.descendant(
+        of: bar,
+        matching: find.byKey(ValueKey('tab-glyph-$index')),
+      );
+      final top = tester.getTopLeft(glyph(0)).dy;
+      for (var i = 0; i < 5; i++) {
+        expect(glyph(i), findsOneWidget);
+        expect(tester.widget<CustomPaint>(glyph(i)).painter, isNotNull);
+        expect(tester.getTopLeft(glyph(i)).dy, top);
       }
       expect(find.text(l10n.navCurrentAffairsShort), findsOneWidget);
       expect(find.byTooltip(l10n.navCurrentAffairs), findsOneWidget);

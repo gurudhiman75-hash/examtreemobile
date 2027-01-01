@@ -540,6 +540,7 @@ class ExamTreeBottomNavigation extends StatelessWidget {
                           borderRadius: BorderRadius.circular(16),
                         ),
                         child: CustomPaint(
+                          key: ValueKey('tab-glyph-$index'),
                           size: const Size.square(23),
                           painter: _TabGlyph(index, Color.lerp(slate, gold, t)!),
                         ),
