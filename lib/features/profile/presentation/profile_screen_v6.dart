@@ -11,6 +11,7 @@ import '../../exam_preferences/presentation/providers/exam_preferences_providers
 import '../../exams/presentation/providers/exam_catalog_providers.dart';
 import '../../home/presentation/mobile_test_series_detail_screen.dart';
 import '../../preferences/domain/question_language.dart';
+import '../../preferences/presentation/providers/question_language_providers.dart';
 import '../../preferences/presentation/app_language_picker.dart';
 import '../../preferences/presentation/providers/app_language_providers.dart';
 import '../../results/presentation/providers/result_providers.dart';
@@ -63,6 +64,7 @@ class ProfileScreen extends ConsumerWidget {
     final saved = ref.watch(questionBookmarksProvider).value?.length;
     final revision = ref.watch(dailyCompanionSnapshotProvider).value?.items.length;
     final language = ref.watch(appLanguageProvider).value ?? QuestionLanguage.english;
+    final questionLanguage = ref.watch(questionLanguageProvider).value ?? QuestionLanguage.english;
     final l = context.l10n;
     final large = MediaQuery.textScalerOf(context).scale(1) > 1.35;
     final localized = Localizations.localeOf(context).languageCode;
@@ -99,13 +101,13 @@ class ProfileScreen extends ConsumerWidget {
           saved == null ? l.profileBookmarks : '$saved ${tr("questions","प्रश्न","ਸਵਾਲ")}',
           Icons.bookmark_border_rounded, const Color(0xFF9333EA), const Color(0xFFF5EEFF),
           () => context.push('/profile-bookmarks')),
-      _Shortcut(l.profileDownloads,
-          revision == null ? l.offlineTitle : '$revision ${tr("for revision","दोहराने के लिए","ਦੁਹਰਾਉਣ ਲਈ")}',
+      _Shortcut(tr('Downloads', 'डाउनलोड', 'ਡਾਊਨਲੋਡ'),
+          revision == null ? tr('Offline library', 'ऑफ़लाइन', 'ਆਫ਼ਲਾਈਨ') : '$revision ${tr("for revision","दोहराने के लिए","ਦੁਹਰਾਉਣ ਲਈ")}',
           Icons.file_download_outlined, const Color(0xFF059669), const Color(0xFFECFDF5),
           () => context.push('/profile-downloads')),
     ];
 
-    return ColoredBox(color: _page, child: RefreshIndicator(
+    return Material(color: _page, child: RefreshIndicator(
       onRefresh: () async {
         ref..invalidate(examPreferenceSnapshotProvider)
            ..invalidate(storeProductsProvider)
@@ -165,10 +167,10 @@ class ProfileScreen extends ConsumerWidget {
                   fontSize: 13.5, fontWeight: FontWeight.w500)),
               const SizedBox(height: 16),
               Wrap(alignment: WrapAlignment.center, spacing: 8, runSpacing: 8, children: [
-                for (final (text, route) in [
-                  ('🔥 ${streak ?? "—"} ${tr("Streak","दिन","ਦਿਨ")}', '/profile-progress'),
-                  ('🎯 ${average == null ? "—" : "$average%"} ${tr("Avg","औसत","ਔਸਤ")}', '/profile-progress'),
-                  ('📝 ${results?.length ?? "—"} ${l.homeTests}', '/results'),
+                for (final (icon, color, text, route) in [
+                  (Icons.local_fire_department_outlined, Colors.deepOrange, '${streak ?? "—"} ${tr("Streak","दिन","ਦਿਨ")}', '/profile-progress'),
+                  (Icons.track_changes, Colors.green, '${average == null ? "—" : "$average%"} ${tr("Avg","औसत","ਔਸਤ")}', '/profile-progress'),
+                  (Icons.assignment_outlined, Colors.blue, '${results?.length ?? "—"} ${l.homeTests}', '/results'),
                 ])
                   ActionChip(
                     onPressed: () {
@@ -178,7 +180,12 @@ class ProfileScreen extends ConsumerWidget {
                     padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 4),
                     visualDensity: VisualDensity.compact, backgroundColor: Colors.white,
                     side: const BorderSide(color: _line), shape: const StadiumBorder(),
-                    label: Text(text, style: _title.copyWith(fontSize: 12, fontWeight: FontWeight.w600)),
+                    label: Row(mainAxisSize: MainAxisSize.min, children: [
+                      Icon(icon, size: 14, color: color),
+                      const SizedBox(width: 4),
+                      Flexible(child: Text(text, style: _title.copyWith(fontSize: 12,
+                        fontWeight: FontWeight.w600))),
+                    ]),
                   ),
               ]),
               const SizedBox(height: 16),
@@ -218,6 +225,34 @@ class ProfileScreen extends ConsumerWidget {
                   onTap: () => showAppLanguagePicker(context, ref),
                 ),
                 const Divider(height: 1, color: _line),
+                ListTile(
+                  key: const Key('profile-question-language'),
+                  leading: _tone(Icons.translate, const Color(0xFF2563EB), const Color(0xFFEEF5FF)),
+                  title: Text(context.l10n.questionLanguage, style: _title),
+                  subtitle: Text(questionLanguage.label),
+                  trailing: const Icon(Icons.expand_more),
+                  onTap: () async {
+                    final selected = await showModalBottomSheet<QuestionLanguage>(
+                      context: context, showDragHandle: true,
+                      builder: (sheet) => SafeArea(child: ListView(shrinkWrap: true, children: [
+                        for (final item in QuestionLanguage.values)
+                          ListTile(title: Text(item.label),
+                            trailing: item == questionLanguage ? const Icon(Icons.check) : null,
+                            onTap: () => Navigator.pop(sheet, item)),
+                      ])),
+                    );
+                    if (!context.mounted || selected == null || selected == questionLanguage) return;
+                    try {
+                      await setQuestionLanguage(ref, selected);
+                    } catch (_) {
+                      if (context.mounted) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(content: Text(context.l10n.profileUnableToSaveTheQuestion)));
+                      }
+                    }
+                  },
+                ),
+                const Divider(height: 1, color: _line),
                 _Reminder(tr('Daily reminder', 'दैनिक रिमाइंडर', 'ਰੋਜ਼ਾਨਾ ਯਾਦ ਦਹਾਨੀ')),
                 const Divider(height: 1, color: _line),
                 ListTile(
@@ -229,6 +264,8 @@ class ProfileScreen extends ConsumerWidget {
               ])),
               const SizedBox(height: 8),
               Wrap(alignment: WrapAlignment.center, children: [
+                TextButton(key: const Key('profile-privacy-account'),
+                  onPressed: () => context.push('/account'), child: Text(context.l10n.profilePrivacy)),
                 TextButton(onPressed: () => context.push('/profile-settings'), child: Text(l.profileAccount)),
                 TextButton(onPressed: () => context.push('/profile-coupons'), child: Text(l.profileCouponsOffers)),
               ]),
@@ -309,8 +346,8 @@ class _Offer extends ConsumerWidget {
       style: FilledButton.styleFrom(backgroundColor: const Color(0xFFFCD34D),
         foregroundColor: _navy, padding: const EdgeInsets.symmetric(horizontal: 14)),
       onPressed: () => context.push('/store'),
-      child: Text(offer == null ? 'View →' :
-        '${formatStoreMoney(offer.salePriceMinor, offer.currency)} →'),
+      child: Text(offer == null ? context.l10n.homeSeeAll :
+        '${formatStoreMoney(offer.salePriceMinor, offer.currency)}'),
     );
     final stacked = MediaQuery.textScalerOf(context).scale(1) > 1.2 ||
         MediaQuery.sizeOf(context).width < 360;

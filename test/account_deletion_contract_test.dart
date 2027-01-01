@@ -70,14 +70,14 @@ void main() {
         'lib/features/profile/presentation/profile_screen.dart',
       ).readAsStringSync();
       final profile = File(
-        'lib/features/profile/presentation/profile_screen_v5.dart',
+        'lib/features/profile/presentation/profile_screen_v6.dart',
       ).readAsStringSync();
       final account = File(
         'lib/features/profile/presentation/account_settings_screen.dart',
       ).readAsStringSync();
       final router = File('lib/routes/app_router.dart').readAsStringSync();
 
-      expect(profileEntry, contains("export 'profile_screen_v5.dart';"));
+      expect(profileEntry, contains("export 'profile_screen_v6.dart' show ProfileScreen;"));
       expect(profile, contains("context.push('/account')"));
       expect(profile, contains('context.l10n.profilePrivacy'));
       expect(

@@ -196,7 +196,7 @@ void main() {
     expect(find.text("Today’s Activity"), findsOneWidget);
   });
 
-  testWidgets('due revision keeps the banner first and stays in Continue Learning', (tester) async {
+  testWidgets('due revision keeps the study dashboard first and stays in Continue Learning', (tester) async {
     await pumpHome(
       tester,
       active: const [],
@@ -205,7 +205,7 @@ void main() {
       dueRevisionCount: 3,
     );
 
-    final banner = find.text('Your Preparation\nStarts Here');
+    final banner = find.text('Daily goal');
     final revision = find.text('Start revision');
     expect(banner.hitTestable(), findsOneWidget);
     expect(revision.hitTestable(), findsNothing);
