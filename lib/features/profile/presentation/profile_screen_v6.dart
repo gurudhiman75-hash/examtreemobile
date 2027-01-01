@@ -345,10 +345,16 @@ class _Offer extends ConsumerWidget {
       !(p.saleEndAt?.isBefore(now) ?? false)).firstOrNull;
     final cta = FilledButton(
       style: FilledButton.styleFrom(backgroundColor: const Color(0xFFFCD34D),
-        foregroundColor: _navy, padding: const EdgeInsets.symmetric(horizontal: 14)),
+        foregroundColor: _navy, padding: const EdgeInsets.symmetric(horizontal: 14),
+        shape: const StadiumBorder(), minimumSize: const Size(76, 36),
+        textStyle: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700)),
       onPressed: () => context.push('/store'),
-      child: Text(offer == null ? context.l10n.homeSeeAll :
-        '${formatStoreMoney(offer.salePriceMinor, offer.currency)}'),
+      child: Row(mainAxisSize: MainAxisSize.min, children: [
+        Flexible(child: Text(offer == null ? context.l10n.homeSeeAll :
+        '${formatStoreMoney(offer.salePriceMinor, offer.currency)}')),
+        const SizedBox(width: 4),
+        const Icon(Icons.arrow_forward, size: 14),
+      ]),
     );
     final stacked = MediaQuery.textScalerOf(context).scale(1) > 1.2 ||
         MediaQuery.sizeOf(context).width < 360;

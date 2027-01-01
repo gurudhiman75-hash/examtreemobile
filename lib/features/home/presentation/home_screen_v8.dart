@@ -164,6 +164,13 @@ class HomeScreen extends ConsumerWidget {
     );
     final currentAffairsSetting = homeConfig.settingFor('current_affairs');
     final todayGoalSetting = homeConfig.settingFor('today_goal');
+    final english = Localizations.localeOf(context).languageCode == 'en';
+    final plan = [
+      if (snapshot != null)
+        (context.l10n.homeRevision, snapshot.remainingGoal(currentTime) == 0, '/daily'),
+      (context.l10n.homeTests, results.any((r) =>
+        DateUtils.isSameDay(currentTime.toLocal(), r.calculatedAt.toLocal())), '/exams'),
+    ];
     final activityTitle = todayGoalSetting.title.trim();
     final legacyActivityTitle =
         activityTitle.replaceAll('’', "'").toLowerCase() == "today's goal";
@@ -320,7 +327,9 @@ class HomeScreen extends ConsumerWidget {
           ? Column(
               children: [
                 _SectionTitle(
-                  title: featuredSeriesSetting.title.trim().isNotEmpty
+                  title: english && ['', 'Featured Test Series'].contains(featuredSeriesSetting.title.trim())
+                      ? 'Test series'
+                      : featuredSeriesSetting.title.trim().isNotEmpty
                       ? featuredSeriesSetting.title
                       : context.l10n.homeFeaturedSeries,
                   action: context.l10n.homeSeeAll,
@@ -435,7 +444,10 @@ class HomeScreen extends ConsumerWidget {
           ? Column(
               children: [
                 _SectionTitle(
-                  title: activityTitle.isEmpty || legacyActivityTitle
+                  action: english && snapshot != null ? '${plan.where((task) => task.$2).length} of ${plan.length} done' : null,
+                  title: english && (activityTitle.isEmpty || legacyActivityTitle || activityTitle == 'Today’s Activity')
+                      ? "Today's plan"
+                      : activityTitle.isEmpty || legacyActivityTitle
                       ? context.l10n.homeTodayActivity
                       : activityTitle,
                   subtitle: todayGoalSetting.subtitle,
@@ -446,11 +458,7 @@ class HomeScreen extends ConsumerWidget {
                 if (snapshot != null) ...[
                   Material(color: Colors.white, borderRadius: BorderRadius.circular(16),
                     child: Column(children: [
-                      for (final (title, done, route) in [
-                        (context.l10n.homeRevision, snapshot.remainingGoal(currentTime) == 0, '/daily'),
-                        (context.l10n.homeTests, results.any((r) =>
-                          DateUtils.isSameDay(currentTime.toLocal(), r.calculatedAt.toLocal())), '/exams'),
-                      ])
+                      for (final (title, done, route) in plan)
                         ListTile(
                           leading: Icon(done ? Icons.check_circle_rounded : Icons.circle_outlined,
                             color: done ? const Color(0xFF047857) : studyMuted),
@@ -1013,7 +1021,7 @@ class _SeriesRailState extends State<_ConfiguredSeriesRail> {
                           for (final (label, bg) in [
                             (overrides[item.id]?.badge.trim().isNotEmpty == true
                                 ? overrides[item.id]!.badge : 'TEST SERIES', const Color(0xFFFEF3C7)),
-                            ('${item.testCount} tests', const Color(0xFFECFDF5)),
+                            ("${item.testCount} ${item.testCount == 1 ? 'test' : 'tests'}", const Color(0xFFECFDF5)),
                           ])
                             Container(padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                               decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(6)),
@@ -1026,7 +1034,9 @@ class _SeriesRailState extends State<_ConfiguredSeriesRail> {
                         Row(children: [
                           Expanded(child: Text('${item.questionCount} Qs · ${item.durationSeconds ~/ 60} min',
                             style: studyTitle.copyWith(fontSize: 12))),
-                          FilledButton(style: FilledButton.styleFrom(backgroundColor: studyNavy),
+                          FilledButton(style: FilledButton.styleFrom(backgroundColor: studyNavy,
+                              minimumSize: const Size(78, 34), shape: const StadiumBorder(),
+                              textStyle: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700)),
                             onPressed: () => onOpen(item), child: Text(context.l10n.homeExplore)),
                         ]),
                       ])),
@@ -3466,9 +3476,7 @@ class _SectionTitle extends StatelessWidget {
   Widget _legacyHeader(BuildContext context) {
     final titleText = Text(
       title,
-      style: AppTypography.premiumHeading(
-        Theme.of(context).textTheme.titleLarge,
-      ).copyWith(color: const Color(0xFF0F2147)),
+      style: studyTitle.copyWith(fontSize: 16, fontWeight: FontWeight.w700),
     );
     final titleWidget = Row(
       mainAxisSize: MainAxisSize.min,
@@ -3496,6 +3504,10 @@ class _SectionTitle extends StatelessWidget {
         Flexible(child: titleText),
       ],
     );
+    if (action != null && onAction == null) {
+      return Row(children: [Expanded(child: titleWidget), Flexible(child: Text(action!,
+        textAlign: TextAlign.end, style: const TextStyle(fontSize: 12, color: studyMuted)))]);
+    }
     if (action == null || onAction == null) {
       return Align(
         alignment: AlignmentDirectional.centerStart,
@@ -3510,7 +3522,7 @@ class _SectionTitle extends StatelessWidget {
         tapTargetSize: MaterialTapTargetSize.shrinkWrap,
         visualDensity: VisualDensity.compact,
       ),
-      child: Text(action!),
+      child: Text(action!, style: studyTitle.copyWith(fontSize: 12)),
     );
     final largeText = MediaQuery.textScalerOf(context).scale(1) > 1.5;
 

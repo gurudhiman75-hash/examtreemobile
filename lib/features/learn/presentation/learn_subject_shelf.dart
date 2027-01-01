@@ -15,8 +15,7 @@ import 'providers/learn_practice_providers.dart';
 
 export 'learn_style.dart' show learnPageColor;
 
-/// The practice set the student left unfinished most recently. Hidden when
-/// there is nothing to resume.
+/// Resume unfinished practice or offer the next available lesson.
 class LearnResumeCard extends ConsumerWidget {
   const LearnResumeCard({super.key, this.fallback = const SizedBox.shrink(), this.compact = false});
   final Widget fallback;

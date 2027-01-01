@@ -78,7 +78,7 @@ class AttemptTrendChart extends StatelessWidget {
         child: SizedBox(
           height: 160,
           width: double.infinity,
-          child: CustomPaint(painter: _TrendPainter(points)),
+          child: CustomPaint(painter: _TrendPainter(points, DefaultTextStyle.of(context).style.fontFamily)),
         ),
       ),
     );
@@ -86,7 +86,8 @@ class AttemptTrendChart extends StatelessWidget {
 }
 
 class _TrendPainter extends CustomPainter {
-  _TrendPainter(this.points);
+  _TrendPainter(this.points, this.fontFamily);
+  final String? fontFamily;
 
   final List<TrendPoint> points;
 
@@ -109,6 +110,7 @@ class _TrendPainter extends CustomPainter {
       text: TextSpan(
         text: text,
         style: TextStyle(
+          fontFamily: fontFamily,
           fontSize: fontSize,
           color: color,
           fontWeight: weight,
@@ -221,7 +223,7 @@ class _TrendPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _TrendPainter oldDelegate) =>
-      oldDelegate.points != points;
+      oldDelegate.points != points || oldDelegate.fontFamily != fontFamily;
 }
 
 // ---------------------------------------------------------------------------

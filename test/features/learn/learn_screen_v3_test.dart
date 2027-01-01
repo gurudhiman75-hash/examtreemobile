@@ -152,6 +152,7 @@ void main() {
       320,
       scrollable: find.byType(Scrollable).first,
     );
+    await tester.pumpAndSettle();
     expect(
       find.text('No free learning resources are published yet.'),
       findsOneWidget,
