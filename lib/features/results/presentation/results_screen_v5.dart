@@ -6,7 +6,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/models/result_model.dart';
-import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../shared/widgets/network_failure_view.dart';
 import '../../../shared/widgets/skeleton.dart';
@@ -95,10 +94,14 @@ class _ResultsScreenState extends ConsumerState<ResultsScreen> {
       category: selectedCategory,
       sort: _sort,
     );
-    final latest = [...results]..sort((a, b) => b.calculatedAt.compareTo(a.calculatedAt));
+    final latest = results.where((r) => selectedCategory == null ||
+        r.category.trim() == selectedCategory).toList()..sort((a, b) => b.calculatedAt.compareTo(a.calculatedAt));
     final recent = latest.take(7).toList();
-    final summary = ResultHistorySummary.fromResults(results);
-    final mistakes = results.fold<int>(0, (n, r) => n + r.incorrectCount);
+    final summary = ResultHistorySummary.fromResults(latest);
+    final wrong = latest.expand((r) => r.questionReview).where((q) =>
+      q.isAnswered && !q.isCorrect && q.correct >= 0 && q.correct < q.options.length).toList();
+    final average = recent.isEmpty ? 0.0 : ResultHistorySummary.fromResults(recent).averageScore;
+    final change = recent.isEmpty ? 0 : (recent.first.percentageScore - recent.last.percentageScore).round();
 
     return RefreshIndicator(
       onRefresh: _refresh,
@@ -122,6 +125,16 @@ class _ResultsScreenState extends ConsumerState<ResultsScreen> {
                     compact: true,
                   ),
                 ] else ...[
+                  if (categories.length > 1 && _tab != 2)
+                    Align(alignment: Alignment.centerRight, child: PopupMenuButton<String>(
+                      tooltip: 'Filter results by exam',
+                      onSelected: (value) => setState(() => _selectedCategory = value.isEmpty ? null : value),
+                      itemBuilder: (_) => [for (final name in ['', ...categories])
+                        CheckedPopupMenuItem(value: name, checked: name == (selectedCategory ?? ''),
+                          child: Text(name.isEmpty ? 'All exams' : name))],
+                      child: _Pill('${selectedCategory ?? "All exams"}  ▾', studyNavy, Colors.white),
+                    )),
+                  if (categories.length > 1 && _tab != 2) const SizedBox(height: 8),
                   Container(
                     padding: const EdgeInsets.all(4),
                     decoration: BoxDecoration(color: Colors.white, border: Border.all(color: studyLine),
@@ -144,24 +157,39 @@ class _ResultsScreenState extends ConsumerState<ResultsScreen> {
                   ),
                   const SizedBox(height: 12),
                   if (_tab == 1)
-                    _SubjectScores(results)
+                    _SubjectScores(latest)
                   else if (_tab == 0) ...[
-                  if (recent.length > 1)
-                    Container(
-                      margin: const EdgeInsets.only(bottom: 12),
-                      padding: const EdgeInsets.all(16),
-                      decoration: BoxDecoration(color: Colors.white,
-                        border: Border.all(color: studyLine), borderRadius: BorderRadius.circular(18)),
-                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                        Text('Score trend · Last ${recent.length} tests', style: studyTitle),
-                        const SizedBox(height: 12),
+                  Container(
+                    margin: const EdgeInsets.only(bottom: 14), padding: const EdgeInsets.all(16),
+                    decoration: BoxDecoration(color: Colors.white, border: Border.all(color: studyLine),
+                      borderRadius: BorderRadius.circular(16)),
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Row(children: [
+                        Expanded(child: Text('SCORE TREND · LAST ${recent.length} ${recent.length == 1 ? "TEST" : "TESTS"}',
+                          style: const TextStyle(fontSize: 11, color: studyMuted,
+                            letterSpacing: .6, fontWeight: FontWeight.w700))),
+                        if (recent.length > 1)
+                          _Pill('${change > 0 ? "+" : ""}$change pts ${change > 0 ? "↑" : change < 0 ? "↓" : "–"}',
+                            change < 0 ? const Color(0xFFBE123C) : const Color(0xFF047857),
+                            change < 0 ? const Color(0xFFFFF1F2) : const Color(0xFFECFDF5)),
+                      ]),
+                      const SizedBox(height: 6),
+                      Wrap(spacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [
+                        Text('${average.round()}%', style: studyTitle.copyWith(fontSize: 24)),
+                        const Text('Avg', style: TextStyle(fontSize: 14,color: studyMuted)),
+                        if (recent.length > 1) _Pill('Best ${recent.map((r) => r.percentageScore).reduce((a,b) => a>b ? a : b).round()}%',
+                          const Color(0xFF92400E), const Color(0xFFFEF3C7)),
+                      ]),
+                      if (recent.length > 1)
                         AttemptTrendChart(points: [
                           for (final r in recent.reversed)
                             TrendPoint(attemptId: r.attemptId, date: r.calculatedAt,
                               percentage: r.percentageScore, isCurrent: r == recent.first),
-                        ]),
-                      ]),
-                    ),
+                        ])
+                      else const Text('Complete another test to see your trend.',
+                        style: TextStyle(fontSize: 12,color: studyMuted)),
+                    ]),
+                  ),
                   _PerformanceHero(
                     key: const Key('results-performance-snapshot'),
                     summary: summary, results: latest,
@@ -171,17 +199,14 @@ class _ResultsScreenState extends ConsumerState<ResultsScreen> {
                     placement: PromotionPlacement.results,
                     compact: true,
                   ),
-                  const SizedBox(height: AppSpacing.lg),
-                  if (mistakes > 0)
-                    StudyAction('$mistakes incorrect answers', 'Open quick revision',
-                      Icons.replay_rounded, () => context.push('/quick-revision?minutes=5'), dark: true),
+                  if (wrong.isNotEmpty) _MistakeBank(wrong),
                   Row(children: [
                     const Expanded(child: Text('Recent tests', style: studyTitle)),
-                    TextButton(onPressed: () => setState(() => _tab = 2),
-                      child: Text(context.l10n.homeSeeAll)),
+                    TextButton.icon(onPressed: () => setState(() => _tab = 2),
+                      iconAlignment: IconAlignment.end, icon: const Icon(Icons.arrow_forward,size: 14,color: studyNavy),
+                      label: Text(context.l10n.homeSeeAll,style: studyTitle.copyWith(fontSize: 12))),
                   ]),
-                  for (final result in recent.take(3))
-                    Padding(padding: const EdgeInsets.only(bottom: 12), child: _ResultCard(result: result)),
+                  _ResultCard(result: recent.first),
                   ] else ...[
                   _HistoryToolsIntro(
                     hasFilters: _hasFilters,
@@ -306,9 +331,7 @@ class _PerformanceHero extends StatelessWidget {
               ]),
           )),
       ])),
-      const SizedBox(height: 6),
-      Text(context.l10n.resultsAttemptsCompleted(summary.totalAttempts),
-        style: const TextStyle(color: studyMuted, fontSize: 12)),
+
     ]);
   }
 }
@@ -516,313 +539,153 @@ class _SortButton extends StatelessWidget {
   }
 }
 
+class _Pill extends StatelessWidget {
+  const _Pill(this.label,this.ink,this.color);
+  final String label;
+  final Color ink,color;
+  @override
+  Widget build(BuildContext context) => Container(
+    decoration: BoxDecoration(color: color,borderRadius: BorderRadius.circular(16)),
+    padding: const EdgeInsets.symmetric(horizontal: 9,vertical: 4),
+    child: Text(label,style: TextStyle(fontSize:11,fontWeight:FontWeight.w700,color:ink)),
+  );
+}
+
+class _MistakeBank extends StatelessWidget {
+  const _MistakeBank(this.questions);
+  final List<ResultQuestionReview> questions;
+  @override
+  Widget build(BuildContext context) {
+    final subjects = <String,int>{};
+    for (final q in questions) {
+      if (q.section.trim().isNotEmpty) subjects.update(q.section,(n) => n+1,ifAbsent: () => 1);
+    }
+    final names = subjects.keys.toList()..sort((a,b) => subjects[b]!.compareTo(subjects[a]!));
+    final info = Column(crossAxisAlignment: CrossAxisAlignment.start,children: [
+      const _Pill('MISTAKE BANK',Color(0xFF881337),Color(0xFFFECDD3)),
+      const SizedBox(height: 6),
+      Text('${questions.length} Incorrect ${questions.length == 1 ? "Question" : "Questions"}',
+        style: studyTitle.copyWith(fontSize: 15,color: Colors.white)),
+      const SizedBox(height: 3),
+      Text(names.isEmpty ? 'Review missed questions' : names.take(2).join(' · '),
+        style: const TextStyle(fontSize: 12,color: Color(0xFFBFDBFE))),
+    ]);
+    final retry = FilledButton.icon(
+      style: FilledButton.styleFrom(shape: const StadiumBorder(),backgroundColor: studyAmber,
+        foregroundColor: studyNavy,minimumSize: const Size(90,36),
+        padding: const EdgeInsets.symmetric(horizontal: 12),
+        textStyle: Theme.of(context).textTheme.labelMedium?.copyWith(fontWeight: FontWeight.w700)),
+      onPressed: () => showModalBottomSheet<void>(
+        context: context, isScrollControlled: true,useSafeArea: true,showDragHandle: true,
+        builder: (_) => _RetryQuestions(questions)),
+      iconAlignment: IconAlignment.end,icon: const Icon(Icons.play_arrow,size: 15),label: const Text('Retry All'),
+    );
+    return Container(padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(color: studyNavy,borderRadius: BorderRadius.circular(16)),
+      child: MediaQuery.textScalerOf(context).scale(1)>1.3
+        ? Column(children: [info,retry])
+        : Row(children: [Expanded(child: info),const SizedBox(width: 8),retry]));
+  }
+}
+
+class _RetryQuestions extends StatefulWidget {
+  const _RetryQuestions(this.items);
+  final List<ResultQuestionReview> items;
+  @override
+  State<_RetryQuestions> createState() => _RetryQuestionsState();
+}
+
+class _RetryQuestionsState extends State<_RetryQuestions> {
+  int index = 0, correct = 0;
+  int? picked;
+  @override
+  Widget build(BuildContext context) {
+    final q = widget.items[index];
+    final last = index == widget.items.length - 1;
+    final locale = Localizations.localeOf(context).languageCode;
+    final text = locale == 'hi' ? q.textHi : locale == 'pa' ? q.textPa : null;
+    final options = locale == 'hi' ? q.optionsHi : locale == 'pa' ? q.optionsPa : null;
+    final note = locale == 'hi' ? q.explanationHi : locale == 'pa' ? q.explanationPa : null;
+    return SafeArea(child: SingleChildScrollView(key: ValueKey(index),
+      padding: const EdgeInsets.fromLTRB(20,0,20,20), child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Text('Mistake Bank · ${index+1} of ${widget.items.length}',style: studyTitle),
+          const SizedBox(height: 14),
+          Text(text ?? q.text,style: studyTitle.copyWith(fontSize: 16)),
+          for (final (i,option) in (options != null && options.length == q.options.length ? options : q.options).indexed)
+            ListTile(contentPadding: EdgeInsets.zero,title: Text(option),
+              leading: Icon(picked != null && i == q.correct ? Icons.check_circle :
+                picked == i ? Icons.cancel : Icons.circle_outlined,
+                color: picked != null && i == q.correct ? Colors.teal : picked == i ? Colors.red : studyMuted),
+              onTap: picked != null ? null : () => setState(() {picked = i; if (i == q.correct) correct++;})),
+          if (picked != null) ...[
+            Text(note ?? q.explanation),
+            if (last) Text('$correct of ${widget.items.length} correct',style: studyTitle),
+            FilledButton(onPressed: () {
+              if (last) { Navigator.pop(context); } else { setState(() {index++;picked=null;}); }
+            }, child: Text(last ? 'Done' : 'Next')),
+          ],
+        ])));
+  }
+}
+
 class _ResultCard extends StatelessWidget {
   const _ResultCard({required this.result});
-
   final Result result;
-
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final percentage = result.percentageScore.clamp(0, 100).toDouble();
-    final canReview = result.questionReview.isNotEmpty;
-    final canRetake = result.examId.trim().isNotEmpty;
-    final hasMistakes = result.incorrectCount > 0 || result.skippedCount > 0;
-    final reviewLabel = hasMistakes
-        ? context.l10n.resultsReviewMistakes
-        : context.l10n.resultsReviewAnswers;
-    final largeText = MediaQuery.textScalerOf(context).scale(1) > 1.5;
-
-    return Material(
-      color: Colors.transparent,
-      child: Ink(
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(20),
-          border: Border.all(color: const Color(0xFFE5E9F0)),
-          boxShadow: [
-            BoxShadow(
-              color: const Color(0xFF0F2147).withValues(alpha: .035),
-              blurRadius: 14,
-              offset: const Offset(0, 5),
-            ),
-          ],
-        ),
-        child: Padding(
-          padding: const EdgeInsets.all(AppSpacing.md),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              InkWell(
-                key: const Key('results-open-summary'),
-                borderRadius: BorderRadius.circular(14),
-                onTap: () => context.push(
-                  '/result-summary',
-                  extra: result.attemptId,
-                ),
-                child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  _ScoreBadge(percentage: percentage),
-                  const SizedBox(width: AppSpacing.md),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          result.testName.trim().isEmpty
-                              ? context.l10n.resultTestResult
-                              : result.testName,
-                          maxLines: largeText ? 4 : 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: theme.textTheme.titleMedium?.copyWith(
-                            fontWeight: FontWeight.w900,
-                            height: 1.22,
-                          ),
-                        ),
-                        const SizedBox(height: AppSpacing.xs),
-                        Wrap(
-                          spacing: AppSpacing.sm,
-                          runSpacing: AppSpacing.xs,
-                          children: [
-                            if (result.category.trim().isNotEmpty)
-                              _TextTag(label: result.category),
-                            _TextTag(
-                              label: _formatDateCompact(context, result.calculatedAt),
-                            ),
-                          ],
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-              ),
-              const SizedBox(height: AppSpacing.md),
-              if (largeText)
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: _resultMetadata(context, result)
-                      .map(
-                        (item) => Padding(
-                          padding: const EdgeInsets.only(bottom: AppSpacing.xs),
-                          child: _ResultMeta(
-                            icon: item.$1,
-                            label: item.$2,
-                            color: item.$3,
-                          ),
-                        ),
-                      )
-                      .toList(growable: false),
-                )
-              else
-                Wrap(
-                  spacing: AppSpacing.md,
-                  runSpacing: AppSpacing.xs,
-                  children: _resultMetadata(context, result)
-                      .map(
-                        (item) => _ResultMeta(
-                          icon: item.$1,
-                          label: item.$2,
-                          color: item.$3,
-                        ),
-                      )
-                      .toList(growable: false),
-                ),
-              const SizedBox(height: AppSpacing.md),
-              LayoutBuilder(
-                builder: (context, constraints) {
-                  final stack = constraints.maxWidth < 290 || largeText;
-                  final review = FilledButton.icon(
-                    key: const Key('results-review-primary'),
-                    onPressed: canReview
-                        ? () => context.push('/review', extra: result.attemptId)
-                        : null,
-                    style: FilledButton.styleFrom(
-                      backgroundColor: const Color(0xFF0F2147),
-                      foregroundColor: Colors.white,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(14),
-                      ),
-                      textStyle: Theme.of(context).textTheme.labelLarge?.copyWith(fontWeight: FontWeight.w700),
-                    ),
-                    icon: const Icon(Icons.fact_check_outlined),
-                    label: Text(reviewLabel),
-                  );
-                  final retake = canReview
-                      ? OutlinedButton.icon(
-                          key: const Key('results-retake-secondary'),
-                          onPressed: canRetake
-                              ? () => context.push(
-                                    '/exam-details',
-                                    extra: result.examId.trim(),
-                                  )
-                              : null,
-                          style: OutlinedButton.styleFrom(
-                            foregroundColor: const Color(0xFF173A61),
-                            side: const BorderSide(color: Color(0xFFD8E1EB)),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(14),
-                            ),
-                            textStyle:
-                                Theme.of(context).textTheme.labelLarge?.copyWith(fontWeight: FontWeight.w700),
-                          ),
-                          icon: const Icon(Icons.replay_rounded),
-                          label: Text(context.l10n.resultsRetake),
-                        )
-                      : FilledButton.icon(
-                          key: const Key('results-retake-primary'),
-                          onPressed: canRetake
-                              ? () => context.push(
-                                    '/exam-details',
-                                    extra: result.examId.trim(),
-                                  )
-                              : null,
-                          style: FilledButton.styleFrom(
-                            backgroundColor: const Color(0xFF0F2147),
-                            foregroundColor: Colors.white,
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(14),
-                            ),
-                            textStyle:
-                                Theme.of(context).textTheme.labelLarge?.copyWith(fontWeight: FontWeight.w700),
-                          ),
-                          icon: const Icon(Icons.replay_rounded),
-                          label: Text(context.l10n.resultsRetake),
-                        );
-                  if (stack) {
-                    return Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        if (canReview) ...[
-                          review,
-                          const SizedBox(height: AppSpacing.sm),
-                        ],
-                        retake,
-                      ],
-                    );
-                  }
-                  if (!canReview) return retake;
-                  return Row(
-                    children: [
-                      Expanded(child: review),
-                      const SizedBox(width: AppSpacing.sm),
-                      Expanded(child: retake),
-                    ],
-                  );
-                },
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  List<(IconData, String, Color)> _resultMetadata(
-    BuildContext context,
-    Result result,
-  ) {
-    return [
-      (
-        Icons.track_changes_rounded,
-        context.l10n.resultsAccuracyPct(_formatNumber(result.accuracy)),
-        AppColors.mint,
-      ),
-      (
-        Icons.check_circle_outline_rounded,
-        context.l10n.resultsCorrectCount(result.correctCount),
-        AppColors.mint,
-      ),
-      (
-        Icons.cancel_outlined,
-        context.l10n.resultsIncorrectCount(result.incorrectCount),
-        AppColors.error,
-      ),
-      if (result.skippedCount > 0)
-        (
-          Icons.remove_circle_outline_rounded,
-          context.l10n.resultsSkippedCount(result.skippedCount),
-          AppColors.onSurfaceVariant,
-        ),
-    ];
-  }
-}
-
-class _ScoreBadge extends StatelessWidget {
-  const _ScoreBadge({required this.percentage});
-
-  final double percentage;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Semantics(
-      label: context.l10n.resultsScorePercentA11y(_formatNumber(percentage)),
-      child: Container(
-        width: 62,
-        height: 62,
-        alignment: Alignment.center,
-        decoration: BoxDecoration(
-          color: const Color(0xFFEAF2FB),
-          borderRadius: BorderRadius.circular(20),
-        ),
-        child: Text(
-          '${_formatNumber(percentage)}%',
-          textAlign: TextAlign.center,
-          style: theme.textTheme.titleSmall?.copyWith(
-            color: const Color(0xFF0F2147),
-            fontWeight: FontWeight.w900,
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _TextTag extends StatelessWidget {
-  const _TextTag({required this.label});
-
-  final String label;
-
-  @override
-  Widget build(BuildContext context) {
-    return Text(
-      label,
-      style: Theme.of(context).textTheme.labelSmall?.copyWith(
-            color: Theme.of(context).colorScheme.onSurfaceVariant,
-            fontWeight: FontWeight.w700,
-          ),
-    );
-  }
-}
-
-class _ResultMeta extends StatelessWidget {
-  const _ResultMeta({required this.icon, required this.label, required this.color});
-
-  final IconData icon;
-  final String label;
-  final Color color;
-
-  @override
-  Widget build(BuildContext context) {
-    return Semantics(
-      label: label,
-      excludeSemantics: true,
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(icon, size: 15, color: color),
-          const SizedBox(width: AppSpacing.xxs),
-          Text(
-            label,
-            style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                  color: Theme.of(context).colorScheme.onSurfaceVariant,
-                ),
-          ),
-        ],
-      ),
-    );
+    final review = result.questionReview.isNotEmpty;
+    final mistakes = result.incorrectCount > 0 || result.skippedCount > 0;
+    final percent = result.percentageScore;
+    final title = result.testName.trim().isEmpty ? context.l10n.resultTestResult : result.testName;
+    final band = percent >= 80 ? const Color(0xFF10B981) : percent >= 60 ? const Color(0xFFF59E0B) : Colors.blue;
+    void analysis() => context.push('/result-summary',extra:result.attemptId);
+    return Material(color: Colors.white,shape: RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(16),side: const BorderSide(color: studyLine)),
+      child: Padding(padding: const EdgeInsets.all(14),child: Column(crossAxisAlignment: CrossAxisAlignment.stretch,children: [
+        InkWell(key: const Key('results-open-summary'),onTap: analysis,child: Column(children: [
+          Wrap(alignment: WrapAlignment.spaceBetween,spacing: 8,runSpacing: 4,
+            crossAxisAlignment: WrapCrossAlignment.center,children: [
+              _Pill(result.category.isEmpty ? result.attemptType : result.category, const Color(0xFF92400E),const Color(0xFFFEF3C7)),
+              Text(_formatDateCompact(context,result.calculatedAt),style: const TextStyle(fontSize:12,color:studyMuted)),
+              if (result.rank != null) _Pill('Rank #${result.rank}',const Color(0xFF1D4ED8),const Color(0xFFEFF6FF)),
+            ]),
+          const SizedBox(height: 8),
+          Row(children: [
+            Expanded(child: Text(title,style: studyTitle.copyWith(fontSize:15))),
+            const SizedBox(width: 10),
+            SizedBox.square(dimension: 46,child: Stack(fit: StackFit.expand,children: [
+              CircularProgressIndicator(value: (percent/100).clamp(0.0,1.0).toDouble(),
+                color:band,strokeWidth:4,backgroundColor:studyLine),
+              Center(child: FittedBox(child: Text('${percent.round()}%',style: studyTitle.copyWith(fontSize:12)))),
+            ])),
+          ]),
+        ],crossAxisAlignment:CrossAxisAlignment.stretch)),
+        const Divider(height:20,color:studyLine),
+        Wrap(alignment: WrapAlignment.spaceBetween,crossAxisAlignment: WrapCrossAlignment.center,spacing:6,children: [
+          Wrap(spacing:8,children: [
+            for (final (icon,count,color,label) in [
+              (Icons.check,result.correctCount,ResultPalette.correct,context.l10n.resultsCorrectCount(result.correctCount)),
+              (Icons.close,result.incorrectCount,ResultPalette.wrong,context.l10n.resultsIncorrectCount(result.incorrectCount)),
+              (Icons.remove,result.skippedCount,studyMuted,context.l10n.resultsSkippedCount(result.skippedCount)),
+            ]) Semantics(label:label,excludeSemantics:true,child:Row(mainAxisSize:MainAxisSize.min,children:[
+              Icon(icon,size:15,color:color),Text('$count',style:TextStyle(color:color,fontSize:12)),
+            ])),
+          ]),
+          Wrap(crossAxisAlignment:WrapCrossAlignment.center,children: [
+            IconButton(key: Key(review ? 'results-retake-secondary' : 'results-retake-primary'),
+              tooltip: context.l10n.resultsRetake,onPressed: result.examId.trim().isEmpty ? null :
+                () => context.push('/exam-details',extra:result.examId.trim()),icon:const Icon(Icons.replay,size:18)),
+            OutlinedButton(onPressed: analysis,style: OutlinedButton.styleFrom(
+              shape: const StadiumBorder(),minimumSize:const Size(82,34),
+              padding: const EdgeInsets.symmetric(horizontal:10)),
+              child: Text('Analysis  →',style:studyTitle.copyWith(fontSize:12))),
+          ]),
+        ]),
+        if (review) TextButton(key: const Key('results-review-primary'),
+          onPressed: () => context.push('/review',extra:result.attemptId),
+          child: Text(mistakes ? context.l10n.resultsReviewMistakes : context.l10n.resultsReviewAnswers)),
+      ])));
   }
 }
 
@@ -966,11 +829,6 @@ class _ResultsLoadingView extends StatelessWidget {
   }
 }
 
-String _formatNumber(double value) {
-  if (value == value.roundToDouble()) return value.toInt().toString();
-  return value.toStringAsFixed(1);
-}
-
 String _formatDateCompact(BuildContext context, DateTime value) {
   if (value.millisecondsSinceEpoch == 0) return context.l10n.dateUnavailable;
   return formatDayMonth(context, value.toLocal());
@@ -986,50 +844,79 @@ String _sortLabel(BuildContext context, ResultSortOption option) {
 }
 
 
-class _SubjectScores extends StatelessWidget {
+class _SubjectScores extends StatefulWidget {
   const _SubjectScores(this.results);
   final List<Result> results;
+  @override
+  State<_SubjectScores> createState() => _SubjectScoresState();
+}
+
+class _SubjectScoresState extends State<_SubjectScores> {
+  bool weakest = true;
+  String? expanded;
 
   @override
   Widget build(BuildContext context) {
-    final scores = <String, (int, int)>{};
-    for (final r in results) {
-      for (final section in AttemptResultSummary.fromResult(r, history: const []).sections) {
-        if (section.answered == 0 || section.name.trim().isEmpty) continue;
-        final old = scores[section.name] ?? (0, 0);
-        scores[section.name] = (old.$1 + section.correct, old.$2 + section.answered);
+    final bySubject = <String,List<(Result,SectionSummary)>>{};
+    for (final result in widget.results) {
+      for (final section in AttemptResultSummary.fromResult(result,history: const []).sections) {
+        if (section.name.trim().isNotEmpty && section.answered > 0) {
+          (bySubject[section.name] ??= []).add((result,section));
+        }
       }
     }
-    double accuracy(String name) => scores[name]!.$1 / scores[name]!.$2;
-    final names = scores.keys.toList()..sort((a, b) => accuracy(b).compareTo(accuracy(a)));
-    if (names.isEmpty) return const Text('No section scores available yet.');
-    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      if (names.length > 1 && accuracy(names.first) > accuracy(names.last))
-        StudyPair(
-          StudyAction('Strongest', names.first, Icons.emoji_events_outlined,
-            () => context.go('/learn'), dark: true),
-          StudyAction('Needs focus', names.last, Icons.track_changes_rounded,
-            () => context.go('/learn'), gold: true),
-        ),
-      const SizedBox(height: 18),
-      const Text('Accuracy by subject', style: studyTitle),
-      for (final name in names)
+    if (bySubject.isEmpty) return const Text('No section scores available yet.');
+    final scores = <String,double>{};
+    for (final entry in bySubject.entries) {
+      final correct = entry.value.fold<int>(0,(n,e) => n + e.$2.correct);
+      final answered = entry.value.fold<int>(0,(n,e) => n + e.$2.answered);
+      scores[entry.key] = correct / answered;
+    }
+    final names = scores.keys.toList()..sort((a,b) => scores[a]!.compareTo(scores[b]!));
+    Widget highlight(String name,bool strong) => Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(color: strong ? const Color(0xFFECFDF5) : const Color(0xFFFFF1F2),
+        borderRadius: BorderRadius.circular(16)),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start,children: [
+        Text(strong ? 'STRONGEST' : 'NEEDS FOCUS',style: TextStyle(fontSize: 10,letterSpacing: .6,
+          fontWeight: FontWeight.w700,color: strong ? const Color(0xFF047857) : const Color(0xFFBE123C))),
+        const SizedBox(height: 8),
+        Text('$name · ${(100*scores[name]!).round()}%',style: studyTitle.copyWith(fontSize: 16)),
+      ]));
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch,children: [
+      if (scores[names.first] != scores[names.last])
+        StudyPair(highlight(names.last,true),highlight(names.first,false)),
+      const SizedBox(height: 10),
+      Wrap(alignment: WrapAlignment.spaceBetween,crossAxisAlignment: WrapCrossAlignment.center,children: [
+        Text('All subjects (${names.length})',style: studyTitle.copyWith(fontSize: 15)),
+        TextButton.icon(onPressed: () => setState(() => weakest = !weakest),
+          iconAlignment: IconAlignment.end,icon: const Icon(Icons.swap_vert,size: 16),
+          label: Text(weakest ? 'Weakest first' : 'Strongest first')),
+      ]),
+      for (final name in weakest ? names : names.reversed)
         Container(
-          margin: const EdgeInsets.only(top: 10), padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(color: Colors.white, border: Border.all(color: studyLine),
-            borderRadius: BorderRadius.circular(16)),
+          margin: const EdgeInsets.only(bottom: 10),
+          decoration: BoxDecoration(color: Colors.white,borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: expanded == name ? studyNavy : studyLine)),
           child: Column(children: [
-            Row(children: [
-              Expanded(child: Text(name, style: studyTitle.copyWith(fontSize: 15))),
-              Text(formatPercent(accuracy(name) * 100), style: studyTitle),
-            ]),
-            const SizedBox(height: 10),
-            LinearProgressIndicator(value: accuracy(name), color: studyNavy,
-              minHeight: 7, borderRadius: BorderRadius.circular(6), backgroundColor: studyLine),
-            const SizedBox(height: 6),
-            Text('${scores[name]!.$1} correct of ${scores[name]!.$2} answered'),
-          ]),
-        ),
+            ListTile(
+              onTap: () => setState(() => expanded = expanded == name ? null : name),
+              leading: const Icon(Icons.menu_book_outlined,color: studyNavy),
+              title: Text('$name · ${(scores[name]!*100).round()}%',style: studyTitle.copyWith(fontSize:14)),
+              subtitle: Padding(padding: const EdgeInsets.only(top: 8),
+                child: LinearProgressIndicator(value:scores[name],minHeight:6,
+                  borderRadius:BorderRadius.circular(5),backgroundColor:studyLine,
+                  color:scores[name]! >= .75 ? Colors.teal : const Color(0xFFF59E0B))),
+              trailing: Icon(expanded == name ? Icons.expand_less : Icons.expand_more),
+            ),
+            if (expanded == name)
+              for (final (result,section) in bySubject[name]!)
+                ListTile(dense:true,
+                  title:Text(result.testName.isEmpty ? _formatDateCompact(context,result.calculatedAt) : result.testName),
+                  subtitle: Text('${section.correct} correct · ${section.wrong} wrong · ${section.skipped} skipped'),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () => context.push('/result-summary',extra:result.attemptId)),
+          ])),
     ]);
   }
 }

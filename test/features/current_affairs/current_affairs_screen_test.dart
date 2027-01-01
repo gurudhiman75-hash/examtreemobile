@@ -317,6 +317,21 @@ void registerCurrentAffairs({Future<void> Function()? loadFonts, ThemeData Funct
     expect(find.text('Scheme announced for farmers'), findsOneWidget);
   });
 
+  testWidgets('saved stories can be filtered and removed', (tester) async {
+    await pumpScreen(tester,feed: feedWithDay());
+    await tester.tap(find.byTooltip('Save for this session').first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('current-affairs-topics')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('current-affairs-topic-saved')));
+    await tester.pumpAndSettle();
+    expect(find.text('Final concludes'),findsNothing);
+    expect(find.text('Scheme announced for farmers'),findsOneWidget);
+    await tester.tap(find.byTooltip('Remove bookmark'));
+    await tester.pumpAndSettle();
+    expect(find.text('No matching stories'),findsOneWidget);
+  });
+
   testWidgets('switches day and lists earlier briefings and PDFs', (
     tester,
   ) async {
