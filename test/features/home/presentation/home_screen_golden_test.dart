@@ -411,6 +411,8 @@ void main() {
       expect(find.text('Start revision'), findsOneWidget);
       expect(find.text("Today's plan"), findsOneWidget);
       expect(find.text('CA'), findsOneWidget);
+      expect(find.byKey(const ValueKey("bottom-tab-0")).hitTestable(), findsOneWidget);
+      expect(find.byKey(const ValueKey("bottom-tab-4")).hitTestable(), findsOneWidget);
       await expectLater(
         find.byType(Scaffold),
         matchesGoldenFile('goldens/home_study_dashboard_390x844.png'),

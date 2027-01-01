@@ -1,6 +1,7 @@
 import '../current_affairs/current_affairs_screen_test.dart' show registerCurrentAffairs;
 import 'dart:io';
 import 'dart:typed_data';
+import 'package:examtree/shared/layouts/app_scaffold_v2.dart' show ExamTreeBottomNavigation;
 
 import 'package:examtree/core/models/exam_model.dart';
 import 'package:examtree/core/theme/app_theme.dart';
@@ -181,6 +182,7 @@ void main() {
             child: Scaffold(
               appBar: AppBar(title: const Text('Learn')),
               body: const LearnScreen(),
+              bottomNavigationBar: ExamTreeBottomNavigation(selectedIndex: 1, onSelected: (_) {}),
             ),
           ),
         ),

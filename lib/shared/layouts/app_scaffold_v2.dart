@@ -495,87 +495,201 @@ class ExamTreeBottomNavigation extends StatelessWidget {
   final int selectedIndex;
   final ValueChanged<int> onSelected;
 
-  static const _icons = [
-    (Icons.home_outlined, Icons.home_rounded),
-    (Icons.menu_book_outlined, Icons.menu_book_rounded),
-    (Icons.assignment_outlined, Icons.assignment_rounded),
-    (Icons.newspaper_outlined, Icons.newspaper_rounded),
-    (Icons.emoji_events_outlined, Icons.emoji_events_rounded),
-  ];
-
   @override
   Widget build(BuildContext context) {
     const navy = Color(0xFF0F2147);
     const slate = Color(0xFF64748B);
-    const amber = Color(0xFFFCD34D);
-    return DecoratedBox(
-      decoration: const BoxDecoration(
-        color: Colors.white,
-        border: Border(top: BorderSide(color: Color(0xFFE5E9F0))),
-      ),
-      child: SafeArea(
-        top: false,
-        child: Material(
-          type: MaterialType.transparency,
-          child: IntrinsicHeight(
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                for (var index = 0; index < _icons.length; index++)
-                  Expanded(
-                    child: Semantics(
-                      label: localizedShellDestinationLabel(context, index),
-                      selected: selectedIndex == index,
-                      button: true,
-                      excludeSemantics: true,
-                      onTap: () => onSelected(index),
-                      child: Tooltip(
-                        message: localizedShellDestinationLabel(context, index),
-                        excludeFromSemantics: true,
-                        child: InkWell(
-                          onTap: () => onSelected(index),
-                          child: Container(
-                            margin: const EdgeInsets.symmetric(vertical: 8, horizontal: 4),
-                            padding: const EdgeInsets.symmetric(vertical: 6),
-                            decoration: BoxDecoration(color: selectedIndex == index ? amber : Colors.transparent,
-                              borderRadius: BorderRadius.circular(16)),
-                            child: Column(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Icon(_icons[index].$1, size: 20,
-                                  color: selectedIndex == index ? navy : slate),
-                                const SizedBox(height: 3),
-                                Text(
-                                  index == 3
-                                      ? context.l10n.navCurrentAffairsShort
-                                      : localizedShellDestinationLabel(
-                                          context,
-                                          index,
-                                        ),
-                                  textAlign: TextAlign.center,
-                                  style: TextStyle(
-                                    color: selectedIndex == index
-                                        ? navy
-                                        : slate,
-                                    fontSize: 10.5,
-                                    fontWeight: selectedIndex == index
-                                        ? FontWeight.w800
-                                        : FontWeight.w600,
-                                    height: 1.18,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
+    const gold = Color(0xFFFCD34D);
+    final duration = MediaQuery.disableAnimationsOf(context)
+        ? Duration.zero
+        : const Duration(milliseconds: 180);
+
+    Widget destination(int index) {
+      final selected = index == selectedIndex;
+      final name = localizedShellDestinationLabel(context, index);
+      void select() => onSelected(index);
+      return Expanded(
+        child: Semantics(
+          key: ValueKey('bottom-tab-$index'),
+          label: name,
+          button: true,
+          selected: selected,
+          excludeSemantics: true,
+          onTap: select,
+          child: Tooltip(
+            message: name,
+            excludeFromSemantics: true,
+            child: InkWell(
+              borderRadius: BorderRadius.circular(24),
+              onTap: select,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 7),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    TweenAnimationBuilder<double>(
+                      tween: Tween(end: selected ? 1.0 : 0.0),
+                      duration: duration,
+                      curve: Curves.easeOutCubic,
+                      builder: (context, t, _) => Container(
+                        width: 44 + 6 * t,
+                        height: 30,
+                        alignment: Alignment.center,
+                        decoration: BoxDecoration(
+                          color: navy.withValues(alpha: t),
+                          borderRadius: BorderRadius.circular(16),
+                        ),
+                        child: CustomPaint(
+                          key: ValueKey('tab-glyph-$index'),
+                          size: const Size.square(23),
+                          painter: _TabGlyph(index, Color.lerp(slate, gold, t)!),
                         ),
                       ),
                     ),
-                  ),
-              ],
+                    const SizedBox(height: 2),
+                    Text(
+                      index == 3 ? context.l10n.navCurrentAffairsShort : name,
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        color: selected ? navy : slate,
+                        fontSize: 11.5,
+                        fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                        height: 1.22,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
+    return SafeArea(
+      top: false,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(14, 8, 14, 12),
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(30),
+            boxShadow: const [
+              BoxShadow(color: Color(0x190F2147), blurRadius: 18, offset: Offset(0, 5)),
+              BoxShadow(color: Color(0x0A0F2147), blurRadius: 4, offset: Offset(0, 1)),
+            ],
+          ),
+          child: Material(
+            color: Colors.white,
+            clipBehavior: Clip.antiAlias,
+            borderRadius: BorderRadius.circular(30),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 5),
+              child: IntrinsicHeight(
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: List.generate(5, destination),
+                ),
+              ),
             ),
           ),
         ),
       ),
     );
   }
+}
+
+/// Rounded outline symbols on a shared 24-unit grid.
+class _TabGlyph extends CustomPainter {
+  const _TabGlyph(this.index, this.color);
+  final int index;
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final pen = Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.85
+      ..strokeJoin = StrokeJoin.round
+      ..strokeCap = StrokeCap.round;
+    canvas.save();
+    canvas.scale(size.width / 24, size.height / 24);
+    final path = Path();
+    switch (index) {
+      case 0:
+        path
+          ..moveTo(3, 10)
+          ..lineTo(11, 3)
+          ..quadraticBezierTo(12, 2, 13, 3)
+          ..lineTo(21, 10)
+          ..lineTo(21, 19)
+          ..quadraticBezierTo(21, 21, 19, 21)
+          ..lineTo(15, 21)
+          ..lineTo(15, 15)
+          ..quadraticBezierTo(15, 14, 14, 14)
+          ..lineTo(10, 14)
+          ..quadraticBezierTo(9, 14, 9, 15)
+          ..lineTo(9, 21)
+          ..lineTo(5, 21)
+          ..quadraticBezierTo(3, 21, 3, 19)
+          ..close();
+      case 1:
+        path
+          ..moveTo(12, 6)
+          ..quadraticBezierTo(8, 3, 2, 4.5)
+          ..lineTo(2, 19)
+          ..quadraticBezierTo(8, 17.5, 12, 21)
+          ..quadraticBezierTo(16, 17.5, 22, 19)
+          ..lineTo(22, 4.5)
+          ..quadraticBezierTo(16, 3, 12, 6)
+          ..lineTo(12, 21);
+      case 2:
+        path
+          ..addRRect(RRect.fromLTRBR(8, 2, 16, 6, const Radius.circular(1.5)))
+          ..moveTo(8, 4)
+          ..lineTo(6, 4)
+          ..quadraticBezierTo(4, 4, 4, 6)
+          ..lineTo(4, 20)
+          ..quadraticBezierTo(4, 22, 6, 22)
+          ..lineTo(18, 22)
+          ..quadraticBezierTo(20, 22, 20, 20)
+          ..lineTo(20, 6)
+          ..quadraticBezierTo(20, 4, 18, 4)
+          ..lineTo(16, 4)
+          ..moveTo(8.5, 13)
+          ..lineTo(11, 15.5)
+          ..lineTo(15.5, 11);
+      case 3:
+        path
+          ..moveTo(6, 8)
+          ..lineTo(2, 8)
+          ..lineTo(2, 18)
+          ..quadraticBezierTo(2, 20, 4, 20)
+          ..lineTo(20, 20)
+          ..quadraticBezierTo(22, 20, 22, 18)
+          ..lineTo(22, 4)
+          ..lineTo(6, 4)
+          ..lineTo(6, 18)
+          ..quadraticBezierTo(6, 20, 4, 20)
+          ..addRect(const Rect.fromLTWH(9.5, 8, 3, 3))
+          ..moveTo(16, 8)..lineTo(19, 8)
+          ..moveTo(16, 11)..lineTo(19, 11)
+          ..moveTo(9.5, 15.5)..lineTo(19, 15.5);
+      case 4:
+        path
+          ..moveTo(2, 18)
+          ..lineTo(9, 11)
+          ..lineTo(13, 15)
+          ..lineTo(22, 6)
+          ..moveTo(16, 6)
+          ..lineTo(22, 6)
+          ..lineTo(22, 12);
+    }
+    canvas.drawPath(path, pen);
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(_TabGlyph oldDelegate) =>
+      oldDelegate.index != index || oldDelegate.color != color;
 }
