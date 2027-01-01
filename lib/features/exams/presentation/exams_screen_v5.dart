@@ -406,7 +406,7 @@ class _CategoryTabs extends StatelessWidget {
                   ? const Color(0xFF1C3968)
                   : const Color(0xFFE2E8EE),
             ),
-            labelStyle: TextStyle(
+            labelStyle: Theme.of(context).textTheme.labelMedium?.copyWith(
               color: selected ? Colors.white : const Color(0xFF334155),
               fontSize: 12,
               fontWeight: FontWeight.w700,
@@ -449,6 +449,9 @@ class _AccessAndSortBar extends StatelessWidget {
           final selected = access == option;
           return ChoiceChip(
             label: Text(option.label),
+            shape: const StadiumBorder(),
+            showCheckmark: false,
+            labelPadding: const EdgeInsets.symmetric(horizontal: 5),
             selected: selected,
             selectedColor: const Color(0xFF0F2147),
             backgroundColor: Colors.white,
@@ -457,7 +460,7 @@ class _AccessAndSortBar extends StatelessWidget {
                   ? const Color(0xFF0F2147)
                   : const Color(0xFFDCE5EF),
             ),
-            labelStyle: TextStyle(
+            labelStyle: Theme.of(context).textTheme.labelMedium?.copyWith(
               color: selected ? Colors.white : const Color(0xFF526274),
               fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
             ),
@@ -468,12 +471,13 @@ class _AccessAndSortBar extends StatelessWidget {
     );
     final sortButton = TextButton.icon(
       key: const Key('tests-sort-button'),
+      style: TextButton.styleFrom(foregroundColor: studyNavy, padding: const EdgeInsets.symmetric(horizontal: 4)),
       onPressed: () => _showSortSheet(context, sort, onSortChanged),
       icon: const Icon(Icons.swap_vert_rounded, size: 18),
       label: Text(sort.label),
     );
 
-    if (textScale > 1.5) {
+    if (textScale > 1.3 || MediaQuery.sizeOf(context).width < 350) {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
