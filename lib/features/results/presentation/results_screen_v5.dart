@@ -132,7 +132,7 @@ class _ResultsScreenState extends ConsumerState<ResultsScreen> {
                       itemBuilder: (_) => [for (final name in ['', ...categories])
                         CheckedPopupMenuItem(value: name, checked: name == (selectedCategory ?? ''),
                           child: Text(name.isEmpty ? 'All exams' : name))],
-                      child: _Pill('${selectedCategory ?? "All exams"}  ▾', studyNavy, Colors.white),
+                      child: _Pill(selectedCategory ?? 'All exams', studyNavy, Colors.white, icon: Icons.expand_more),
                     )),
                   if (categories.length > 1 && _tab != 2) const SizedBox(height: 8),
                   Container(
@@ -169,9 +169,10 @@ class _ResultsScreenState extends ConsumerState<ResultsScreen> {
                           style: const TextStyle(fontSize: 11, color: studyMuted,
                             letterSpacing: .6, fontWeight: FontWeight.w700))),
                         if (recent.length > 1)
-                          _Pill('${change > 0 ? "+" : ""}$change pts ${change > 0 ? "↑" : change < 0 ? "↓" : "–"}',
+                          _Pill('${change > 0 ? "+" : ""}$change pts',
                             change < 0 ? const Color(0xFFBE123C) : const Color(0xFF047857),
-                            change < 0 ? const Color(0xFFFFF1F2) : const Color(0xFFECFDF5)),
+                            change < 0 ? const Color(0xFFFFF1F2) : const Color(0xFFECFDF5),
+                            icon: change > 0 ? Icons.arrow_upward : change < 0 ? Icons.arrow_downward : Icons.remove),
                       ]),
                       const SizedBox(height: 6),
                       Wrap(spacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [
@@ -540,14 +541,18 @@ class _SortButton extends StatelessWidget {
 }
 
 class _Pill extends StatelessWidget {
-  const _Pill(this.label,this.ink,this.color);
+  const _Pill(this.label,this.ink,this.color,{this.icon});
+  final IconData? icon;
   final String label;
   final Color ink,color;
   @override
   Widget build(BuildContext context) => Container(
     decoration: BoxDecoration(color: color,borderRadius: BorderRadius.circular(16)),
     padding: const EdgeInsets.symmetric(horizontal: 9,vertical: 4),
-    child: Text(label,style: TextStyle(fontSize:11,fontWeight:FontWeight.w700,color:ink)),
+    child: Row(mainAxisSize: MainAxisSize.min,children: [
+      Flexible(child: Text(label,style: TextStyle(fontSize:11,fontWeight:FontWeight.w700,color:ink))),
+      if (icon != null) ...[const SizedBox(width: 3), Icon(icon,size: 14,color: ink)],
+    ]),
   );
 }
 
@@ -676,13 +681,16 @@ class _ResultCard extends StatelessWidget {
             IconButton(key: Key(review ? 'results-retake-secondary' : 'results-retake-primary'),
               tooltip: context.l10n.resultsRetake,onPressed: result.examId.trim().isEmpty ? null :
                 () => context.push('/exam-details',extra:result.examId.trim()),icon:const Icon(Icons.replay,size:18)),
-            OutlinedButton(onPressed: analysis,style: OutlinedButton.styleFrom(
+            OutlinedButton.icon(onPressed: analysis,iconAlignment: IconAlignment.end,
+              icon: const Icon(Icons.arrow_forward,size: 14,color: studyNavy),style: OutlinedButton.styleFrom(
               shape: const StadiumBorder(),minimumSize:const Size(82,34),
               padding: const EdgeInsets.symmetric(horizontal:10)),
-              child: Text('Analysis  →',style:studyTitle.copyWith(fontSize:12))),
+              label: Text('Analysis',style:studyTitle.copyWith(fontSize:12))),
           ]),
         ]),
         if (review) TextButton(key: const Key('results-review-primary'),
+          style: TextButton.styleFrom(foregroundColor: studyNavy,
+            textStyle: Theme.of(context).textTheme.labelMedium?.copyWith(fontWeight: FontWeight.w700)),
           onPressed: () => context.push('/review',extra:result.attemptId),
           child: Text(mistakes ? context.l10n.resultsReviewMistakes : context.l10n.resultsReviewAnswers)),
       ])));
