@@ -1,3 +1,4 @@
+import '../../../shared/widgets/study_ui.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -25,10 +26,10 @@ class AttemptResultScreen extends ConsumerWidget {
     final history = ref.watch(userResultsProvider).value ?? const <Result>[];
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF7F7F1),
+      backgroundColor: const Color(0xFFF8F9FA),
       appBar: AppBar(
         title: Text(context.l10n.resultTitle),
-        backgroundColor: const Color(0xFFF7F7F1),
+        backgroundColor: const Color(0xFFF8F9FA),
         foregroundColor: ResultPalette.ink,
         surfaceTintColor: Colors.transparent,
         elevation: 0,
@@ -71,12 +72,13 @@ class AttemptResultView extends StatelessWidget {
       if (summary.hasTiming && summary.hasQuestionDetail)
         _PacingCard(summary: summary),
       if (summary.hasQuestionDetail) _MapCard(summary: summary),
-      _Actions(result: result, canReview: canReview),
+      if (canReview) _Solutions(result.questionReview),
     ];
 
     return SafeArea(
       top: false,
-      child: ListView.separated(
+      child: Column(children: [
+        Expanded(child: ListView.separated(
         key: const Key('attempt-result-list'),
         padding: const EdgeInsets.fromLTRB(
           AppSpacing.md,
@@ -88,7 +90,10 @@ class AttemptResultView extends StatelessWidget {
         separatorBuilder: (context, index) =>
             const SizedBox(height: AppSpacing.md),
         itemBuilder: (context, index) => cards[index],
-      ),
+        )),
+        Padding(padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+          child: _Actions(result: result, canReview: canReview)),
+      ]),
     );
   }
 
@@ -230,7 +235,7 @@ class _ScoreHero extends StatelessWidget {
           gradient: const LinearGradient(
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
-            colors: [Color(0xFF031B3A), Color(0xFF063A70), Color(0xFF0B5D96)],
+            colors: [Color(0xFF0F2147), Color(0xFF182F5B), Color(0xFF1C3968)],
           ),
           borderRadius: BorderRadius.circular(24),
           boxShadow: [
@@ -982,16 +987,14 @@ class _Actions extends StatelessWidget {
   Widget build(BuildContext context) {
     final offerRevision = shouldOfferRevisionAction(result);
     final canRetake = result.examId.trim().isNotEmpty;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
+    final buttons = <Widget>[
         FilledButton.icon(
           key: const Key('attempt-result-review'),
           onPressed: canReview
               ? () => context.push('/review', extra: result.attemptId)
               : null,
           style: FilledButton.styleFrom(
-            minimumSize: const Size.fromHeight(54),
+            minimumSize: const Size(0, 50),
             backgroundColor: ResultPalette.navy,
             foregroundColor: Colors.white,
             shape: RoundedRectangleBorder(
@@ -1006,7 +1009,6 @@ class _Actions extends StatelessWidget {
           icon: const Icon(Icons.arrow_forward_rounded, size: 18),
           label: Text(context.l10n.resultReviewSolutions),
         ),
-        const SizedBox(height: 10),
         if (offerRevision)
           OutlinedButton(
             key: const Key('attempt-result-revision'),
@@ -1023,15 +1025,71 @@ class _Actions extends StatelessWidget {
             style: _outlined,
             child: Text(context.l10n.resultRetake),
           ),
-      ],
-    );
+    ];
+    return StudyPair(buttons.last, buttons.first);
   }
 
   static final ButtonStyle _outlined = OutlinedButton.styleFrom(
-    minimumSize: const Size.fromHeight(54),
+    minimumSize: const Size(0, 50),
     foregroundColor: ResultPalette.navy,
     side: const BorderSide(color: ResultPalette.navy, width: 1.5),
     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
     textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
   );
+}
+
+class _Solutions extends StatefulWidget {
+  const _Solutions(this.questions);
+  final List<ResultQuestionReview> questions;
+  @override
+  State<_Solutions> createState() => _SolutionsState();
+}
+
+class _SolutionsState extends State<_Solutions> {
+  int filter = 0;
+
+  @override
+  Widget build(BuildContext context) {
+    final lang = Localizations.localeOf(context).languageCode;
+    String questionText(ResultQuestionReview q) => switch (lang) {
+      'pa' => q.textPa ?? q.text,
+      'hi' => q.textHi ?? q.text,
+      _ => q.text,
+    };
+    final shown = widget.questions.indexed.where((entry) {
+      final q = entry.$2;
+      return filter == 0 || filter == (q.isCorrect ? 1 : q.isAnswered ? 2 : 3);
+    });
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Text(context.l10n.resultReviewSolutions, style: studyTitle),
+      StudyTabs(['All', context.l10n.resultCorrect, context.l10n.resultWrong,
+        context.l10n.resultSkipped], filter, (i) => setState(() => filter = i)),
+      if (shown.isEmpty) const Text('No questions in this group.'),
+      for (final (i, q) in shown)
+        Card(color: Colors.white, elevation: 0, child: ExpansionTile(
+          key: ValueKey(i),
+          title: Text('${i + 1}. ${questionText(q)}'),
+          childrenPadding: const EdgeInsets.all(14),
+          expandedCrossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            for (final (index, option) in (switch (lang) {
+              'pa' => q.optionsPa ?? q.options, 'hi' => q.optionsHi ?? q.options, _ => q.options,
+            }).indexed)
+              Padding(padding: const EdgeInsets.only(bottom: 8), child: Row(children: [
+                Icon(index == q.correct ? Icons.check_circle_outline :
+                  index == q.selected ? Icons.cancel_outlined : Icons.circle_outlined,
+                  size: 18, color: index == q.correct ? ResultPalette.correct :
+                    index == q.selected ? ResultPalette.wrong : studyMuted),
+                const SizedBox(width: 8),
+                Expanded(child: Text(option)),
+              ])),
+            Text(switch (lang) {
+              'pa' => q.explanationPa ?? q.explanation,
+              'hi' => q.explanationHi ?? q.explanation,
+              _ => q.explanation,
+            }),
+          ],
+        )),
+    ]);
+  }
 }

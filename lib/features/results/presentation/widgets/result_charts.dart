@@ -10,11 +10,11 @@ import '../../domain/attempt_result_summary.dart';
 class ResultPalette {
   ResultPalette._();
 
-  static const Color ink = Color(0xFF10264A);
-  static const Color muted = Color(0xFF5F6F82);
-  static const Color border = Color(0xFFE4E9F1);
-  static const Color navy = Color(0xFF0B3A6F);
-  static const Color gold = Color(0xFFFFD36B);
+  static const Color ink = Color(0xFF0F2147);
+  static const Color muted = Color(0xFF64748B);
+  static const Color border = Color(0xFFE5E9F0);
+  static const Color navy = Color(0xFF0F2147);
+  static const Color gold = Color(0xFFFCD34D);
   static const Color amber = Color(0xFFD97706);
   static const Color correct = Color(0xFF15806C);
   static const Color wrong = Color(0xFFEC4F70);

@@ -1,3 +1,4 @@
+import '../../../shared/widgets/study_ui.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -11,11 +12,11 @@ import '../../learn/presentation/providers/learning_resources_providers.dart';
 import '../domain/current_affairs_day.dart';
 import 'providers/current_affairs_providers.dart';
 
-enum _Tab { stories, quiz }
+enum _Tab { stories, quiz, pdf }
 
-const _navy = Color(0xFF0B3A6F);
-const _ink = Color(0xFF10264A);
-const _muted = Color(0xFF5F6F82);
+const _navy = Color(0xFF0F2147);
+const _ink = Color(0xFF0F2147);
+const _muted = Color(0xFF64748B);
 
 const _languages = <(String, String, String)>[
   ('en', 'EN', 'English'),
@@ -24,7 +25,8 @@ const _languages = <(String, String, String)>[
 ];
 
 class CurrentAffairsScreen extends ConsumerStatefulWidget {
-  const CurrentAffairsScreen({super.key});
+  const CurrentAffairsScreen({super.key, this.startQuiz = false});
+  final bool startQuiz;
 
   @override
   ConsumerState<CurrentAffairsScreen> createState() =>
@@ -33,7 +35,7 @@ class CurrentAffairsScreen extends ConsumerStatefulWidget {
 
 class _CurrentAffairsScreenState extends ConsumerState<CurrentAffairsScreen> {
   final _feedScroll = ScrollController();
-  _Tab _tab = _Tab.stories;
+  late _Tab _tab = widget.startQuiz ? _Tab.quiz : _Tab.stories;
   String? _date;
   String _topic = 'all';
 
@@ -128,6 +130,11 @@ class _CurrentAffairsScreenState extends ConsumerState<CurrentAffairsScreen> {
             ? null
             : feed.days.firstWhere((entry) => entry.key == selected).value;
 
+        final pdfs = feed.earlier.where((r) => r.format == LearningResourceFormat.pdf).toList()
+          ..sort((a, b) => (b.contentDate ?? b.publishedAt ?? DateTime(1970))
+            .compareTo(a.contentDate ?? a.publishedAt ?? DateTime(1970)));
+        final archive = feed.days.isEmpty ? feed.earlier : _tab == _Tab.pdf ? pdfs : feed.earlier
+            .where((r) => r.format != LearningResourceFormat.pdf).toList();
         final hasContent = feed.days.isNotEmpty || feed.earlier.isNotEmpty;
         final list = ListView(
           key: const Key('current-affairs-scroll'),
@@ -147,15 +154,6 @@ class _CurrentAffairsScreenState extends ConsumerState<CurrentAffairsScreen> {
               const _EmptyState()
             else ...[
               if (feed.days.isNotEmpty) ...[
-                _DayStrip(
-                  days: available,
-                  selected: selected!,
-                  onSelect: (value) => setState(() {
-                    _date = value;
-                    _topic = 'all';
-                  }),
-                ),
-                const SizedBox(height: AppSpacing.md),
                 Row(
                   children: [
                     Expanded(
@@ -170,6 +168,25 @@ class _CurrentAffairsScreenState extends ConsumerState<CurrentAffairsScreen> {
                   ],
                 ),
                 const SizedBox(height: AppSpacing.md),
+                if (_tab == _Tab.stories && day?.quiz != null && pdfs.isNotEmpty) ...[
+                  StudyPair(
+                    StudyAction('Daily CA Quiz', 'Start quiz', Icons.track_changes_rounded,
+                      () => setState(() => _tab = _Tab.quiz), dark: true),
+                    StudyAction(pdfs.first.title, 'Open PDF', Icons.picture_as_pdf_outlined,
+                      () => _open(pdfs.first), gold: true),
+                  ),
+                  const SizedBox(height: 14),
+                ],
+                if (_tab != _Tab.pdf) ...[
+                _DayStrip(
+                  days: available,
+                  selected: selected!,
+                  onSelect: (value) => setState(() {
+                    _date = value;
+                    _topic = 'all';
+                  }),
+                ),
+                const SizedBox(height: AppSpacing.md),
                 if (_tab == _Tab.stories)
                   _StoriesTab(
                     date: selected,
@@ -181,23 +198,26 @@ class _CurrentAffairsScreenState extends ConsumerState<CurrentAffairsScreen> {
                   )
                 else
                   _QuizTab(date: selected, quizId: day?.quiz?.id),
+                ],
+                if (_tab == _Tab.pdf && pdfs.isEmpty)
+                  const _Note(title: 'No PDFs yet', body: 'Check again after the next publication.'),
               ],
-              if (feed.earlier.isNotEmpty) ...[
+              if (archive.isNotEmpty && (feed.days.isEmpty || _tab != _Tab.quiz)) ...[
                 const SizedBox(height: AppSpacing.xl),
                 Text(
-                  'Earlier briefings and PDFs',
+                  _tab == _Tab.pdf ? 'PDFs' : 'Earlier briefings',
                   style: Theme.of(context).textTheme.titleMedium?.copyWith(
                     color: _ink,
                     fontWeight: FontWeight.w900,
                   ),
                 ),
                 const SizedBox(height: AppSpacing.sm),
-                for (var i = 0; i < feed.earlier.length; i++) ...[
+                for (var i = 0; i < archive.length; i++) ...[
                   _CurrentAffairsCard(
-                    resource: feed.earlier[i],
-                    onTap: () => _open(feed.earlier[i]),
+                    resource: archive[i],
+                    onTap: () => _open(archive[i]),
                   ),
-                  if (i != feed.earlier.length - 1)
+                  if (i != archive.length - 1)
                     const SizedBox(height: AppSpacing.sm),
                 ],
               ],
@@ -283,7 +303,7 @@ class _Header extends StatelessWidget {
             decoration: BoxDecoration(
               color: Colors.white,
               borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: const Color(0xFFE4E9F1)),
+              border: Border.all(color: const Color(0xFFE5E9F0)),
             ),
             child: Row(
               mainAxisSize: MainAxisSize.min,
@@ -372,7 +392,7 @@ class _DayStrip extends StatelessWidget {
                   color: on ? _navy : Colors.white,
                   borderRadius: BorderRadius.circular(16),
                   border: Border.all(
-                    color: on ? _navy : const Color(0xFFE4E9F1),
+                    color: on ? _navy : const Color(0xFFE5E9F0),
                     width: 1.5,
                   ),
                 ),
@@ -442,7 +462,7 @@ class _TabSwitch extends StatelessWidget {
             borderRadius: BorderRadius.circular(11),
             onTap: () => onChanged(value),
             child: Container(
-              height: 44,
+              constraints: const BoxConstraints(minHeight: 44),
               alignment: Alignment.center,
               decoration: BoxDecoration(
                 color: on ? Colors.white : Colors.transparent,
@@ -458,9 +478,9 @@ class _TabSwitch extends StatelessWidget {
                     : null,
               ),
               child: Text(
-                label,
+                label, textAlign: TextAlign.center,
                 style: TextStyle(
-                  fontSize: 14,
+                  fontSize: 12,
                   fontWeight: FontWeight.w700,
                   color: on ? _navy : _muted,
                 ),
@@ -479,9 +499,10 @@ class _TabSwitch extends StatelessWidget {
       ),
       child: Row(
         children: [
-          item(_Tab.stories, 'Stories'),
+          item(_Tab.stories, 'Daily brief'),
           const SizedBox(width: 4),
-          item(_Tab.quiz, 'Daily quiz'),
+          item(_Tab.quiz, 'Quizzes'),
+          item(_Tab.pdf, 'PDFs'),
         ],
       ),
     );
@@ -566,6 +587,7 @@ class _StoriesTab extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
+    final size = ref.watch(currentAffairsReadingSizeProvider);
     final article = day.article;
     if (article == null) {
       return const _Note(
@@ -599,6 +621,11 @@ class _StoriesTab extends ConsumerWidget {
         final shown = topic == 'all'
             ? stories
             : stories.where((s) => s.topics.contains(topic)).toList();
+        final groups = <String, List<DayStory>>{};
+        for (final story in shown) {
+          final key = topic == 'all' ? (story.topics.firstOrNull ?? '') : topic;
+          (groups[key] ??= []).add(story);
+        }
         final dayDate = DateTime.tryParse(date);
 
         return Column(
@@ -648,9 +675,49 @@ class _StoriesTab extends ConsumerWidget {
                 body: 'Choose another topic or day.',
               )
             else
-              for (final story in shown) ...[
-                _ReadingCard(child: _StoryCard(story: story)),
+              for (final group in groups.entries) ...[
+                if (group.key.isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 10),
+                    child: Row(children: [
+                      Icon(_topicLooks[group.key]?.icon ?? Icons.newspaper_outlined,
+                        color: _topicLooks[group.key]?.ink ?? studyNavy, size: 19),
+                      const SizedBox(width: 8),
+                      Expanded(child: Text(group.value.first.labelFor(group.key), style: studyTitle)),
+                      Text('${group.value.length}'),
+                    ]),
+                  ),
+                for (final story in group.value) ...[
+                Card(
+                  margin: EdgeInsets.zero, elevation: 0, color: Colors.white,
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16),
+                    side: const BorderSide(color: studyLine)),
+                  child: ListTile(
+                    title: Text(story.title, style: studyTitle.copyWith(fontSize: 15 * size.factor)),
+                    subtitle: story.summary.isEmpty ? null : Text(story.summary, style: TextStyle(fontSize: 13 * size.factor),
+                      maxLines: 3, overflow: TextOverflow.ellipsis),
+                    trailing: const Icon(Icons.chevron_right_rounded),
+                    onTap: () => showModalBottomSheet<void>(
+                      context: context, useSafeArea: true, isScrollControlled: true,
+                      showDragHandle: true,
+                      builder: (sheetContext) => FractionallySizedBox(
+                        heightFactor: .85,
+                        child: SingleChildScrollView(padding: const EdgeInsets.all(16),
+                          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                            _ReadingCard(child: _StoryCard(story: story)),
+                            const SizedBox(height: 12),
+                            FilledButton(
+                              style: FilledButton.styleFrom(backgroundColor: studyNavy),
+                              onPressed: () => Navigator.of(sheetContext).pop(),
+                              child: Text(MaterialLocalizations.of(sheetContext).closeButtonLabel),
+                            ),
+                          ])),
+                      ),
+                    ),
+                  ),
+                ),
                 const SizedBox(height: AppSpacing.md),
+              ],
               ],
             if (day.quiz != null) _QuizCta(onTap: onQuiz, quizId: day.quiz!.id),
           ],
@@ -721,7 +788,7 @@ const _topicLooks = <String, _TopicLook>{
   'national': _TopicLook(
     Icons.flag_outlined,
     Color(0xFFE1EFFF),
-    Color(0xFF0B3A6F),
+    Color(0xFF0F2147),
   ),
   'economy_banking': _TopicLook(
     Icons.bar_chart_rounded,
@@ -776,7 +843,7 @@ const _topicLooks = <String, _TopicLook>{
   'schemes_policy': _TopicLook(
     Icons.account_balance_outlined,
     Color(0xFFE1EFFF),
-    Color(0xFF0B3A6F),
+    Color(0xFF0F2147),
   ),
   'reports_indices': _TopicLook(
     Icons.insights_outlined,
@@ -1069,7 +1136,7 @@ class _QuizCta extends ConsumerWidget {
           padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
             gradient: const LinearGradient(
-              colors: [Color(0xFF031B3A), Color(0xFF063A70), Color(0xFF0B5D96)],
+              colors: [Color(0xFF0F2147), Color(0xFF182F5B), Color(0xFF1C3968)],
               begin: Alignment.topLeft,
               end: Alignment.bottomRight,
             ),
@@ -1081,12 +1148,12 @@ class _QuizCta extends ConsumerWidget {
                 width: 44,
                 height: 44,
                 decoration: BoxDecoration(
-                  color: const Color(0xFFFFD36B).withValues(alpha: .16),
+                  color: const Color(0xFFFCD34D).withValues(alpha: .16),
                   borderRadius: BorderRadius.circular(14),
                 ),
                 child: const Icon(
                   Icons.help_outline_rounded,
-                  color: Color(0xFFFFD36B),
+                  color: Color(0xFFFCD34D),
                 ),
               ),
               const SizedBox(width: 14),
@@ -1113,7 +1180,7 @@ class _QuizCta extends ConsumerWidget {
                   ],
                 ),
               ),
-              const Icon(Icons.chevron_right_rounded, color: Color(0xFFFFD36B)),
+              const Icon(Icons.chevron_right_rounded, color: Color(0xFFFCD34D)),
             ],
           ),
         ),
@@ -1193,7 +1260,7 @@ class _QuizCardState extends State<_QuizCard> {
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: const Color(0xFFE4E9F1)),
+        border: Border.all(color: const Color(0xFFE5E9F0)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1285,7 +1352,7 @@ class _OptionTile extends StatelessWidget {
         const Color(0xFF9B1C1C),
         'Your answer',
       ),
-      _OptionState.idle => (Colors.white, const Color(0xFFE4E9F1), null),
+      _OptionState.idle => (Colors.white, const Color(0xFFE5E9F0), null),
     };
     return Semantics(
       button: onTap != null,
@@ -1433,11 +1500,11 @@ class _CurrentAffairsCard extends StatelessWidget {
     final target = _targetLabel(resource);
     return Material(
       color: Colors.white,
-      shadowColor: const Color(0xFF10264A).withValues(alpha: .08),
+      shadowColor: const Color(0xFF0F2147).withValues(alpha: .08),
       elevation: 1,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(20),
-        side: const BorderSide(color: Color(0xFFE3E9F1)),
+        side: const BorderSide(color: Color(0xFFE5E9F0)),
       ),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
@@ -1462,7 +1529,7 @@ class _CurrentAffairsCard extends StatelessWidget {
                       resource.format == LearningResourceFormat.pdf
                           ? Icons.picture_as_pdf_outlined
                           : Icons.article_outlined,
-                      color: const Color(0xFF0B3A6F),
+                      color: const Color(0xFF0F2147),
                     ),
                   ),
                   const SizedBox(width: AppSpacing.md),
@@ -1484,7 +1551,7 @@ class _CurrentAffairsCard extends StatelessWidget {
                   const SizedBox(width: AppSpacing.sm),
                   const Icon(
                     Icons.arrow_forward_rounded,
-                    color: Color(0xFF0B3A6F),
+                    color: Color(0xFF0F2147),
                   ),
                 ],
               ),
@@ -1492,7 +1559,7 @@ class _CurrentAffairsCard extends StatelessWidget {
               Text(
                 resource.title,
                 style: theme.textTheme.titleLarge?.copyWith(
-                  color: const Color(0xFF10264A),
+                  color: const Color(0xFF0F2147),
                   height: 1.2,
                   fontWeight: FontWeight.w900,
                   letterSpacing: -.25,
@@ -1585,14 +1652,14 @@ class _EmptyState extends StatelessWidget {
           const Icon(
             Icons.newspaper_outlined,
             size: 42,
-            color: Color(0xFF0B3A6F),
+            color: Color(0xFF0F2147),
           ),
           const SizedBox(height: AppSpacing.md),
           Text(
             context.l10n.caNoCurrentAffairsArePublished,
             textAlign: TextAlign.center,
             style: theme.textTheme.titleMedium?.copyWith(
-              color: const Color(0xFF10264A),
+              color: const Color(0xFF0F2147),
               fontWeight: FontWeight.w900,
             ),
           ),

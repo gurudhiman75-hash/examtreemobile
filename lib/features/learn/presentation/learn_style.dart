@@ -6,12 +6,12 @@ import '../domain/learn_practice_models.dart';
 import 'providers/learn_practice_providers.dart';
 
 /// Learn shares the warm page, navy and amber palette of the approved Home.
-const learnPageColor = Color(0xFFFAF7F1);
-const learnInkColor = Color(0xFF162B47);
-const learnTextColor = Color(0xFF10264A);
-const learnMutedColor = Color(0xFF5A677A);
-const learnLineColor = Color(0xFFE9E3D3);
-const learnAmberColor = Color(0xFFFFD482);
+const learnPageColor = Color(0xFFF8F9FA);
+const learnInkColor = Color(0xFF0F2147);
+const learnTextColor = Color(0xFF0F2147);
+const learnMutedColor = Color(0xFF64748B);
+const learnLineColor = Color(0xFFE5E9F0);
+const learnAmberColor = Color(0xFFFCD34D);
 const learnTrackColor = Color(0xFFEFE9DA);
 const learnDoneColor = Color(0xFF1B6B4A);
 

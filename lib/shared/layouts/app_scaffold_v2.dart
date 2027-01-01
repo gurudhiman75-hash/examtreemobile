@@ -157,7 +157,7 @@ class _AppScaffoldState extends ConsumerState<AppScaffold> {
                 selectedLabelTextStyle: const TextStyle(
                   fontSize: 15,
                   fontWeight: FontWeight.w800,
-                  color: Color(0xFF0B3A6F),
+                  color: Color(0xFF0F2147),
                 ),
                 unselectedLabelTextStyle: const TextStyle(
                   fontSize: 14,
@@ -263,12 +263,13 @@ class _AppScaffoldState extends ConsumerState<AppScaffold> {
       },
       child: Scaffold(
         key: _scaffoldKey,
+        backgroundColor: const Color(0xFFF8F9FA),
         appBar: onHome
             ? null
             : AppBar(
                 automaticallyImplyLeading: false,
                 backgroundColor: const Color(0xFFFFFFFF),
-                foregroundColor: const Color(0xFF10264A),
+                foregroundColor: const Color(0xFF0F2147),
                 surfaceTintColor: Colors.transparent,
                 elevation: 0,
                 scrolledUnderElevation: 0,
@@ -288,7 +289,7 @@ class _AppScaffoldState extends ConsumerState<AppScaffold> {
                 title: Text(
                   localizedShellDestinationLabel(context, currentIndex),
                   style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                    color: const Color(0xFF10264A),
+                    color: const Color(0xFF0F2147),
                     fontWeight: FontWeight.w800,
                     letterSpacing: -0.25,
                   ),
@@ -306,7 +307,7 @@ class _AppScaffoldState extends ConsumerState<AppScaffold> {
                         child: CircleAvatar(
                           radius: 18,
                           backgroundColor: const Color(0xFFEAF2FB),
-                          foregroundColor: const Color(0xFF0B3A6F),
+                          foregroundColor: const Color(0xFF0F2147),
                           child: Text(
                             initial,
                             style: Theme.of(context).textTheme.labelLarge
@@ -354,7 +355,7 @@ class _AppScaffoldState extends ConsumerState<AppScaffold> {
                         CircleAvatar(
                           radius: 22,
                           backgroundColor: const Color(0xFFFFF0C2),
-                          foregroundColor: const Color(0xFF0B3A6F),
+                          foregroundColor: const Color(0xFF0F2147),
                           child: Text(
                             initial,
                             style: Theme.of(context).textTheme.titleSmall
@@ -463,7 +464,7 @@ class _AppScaffoldState extends ConsumerState<AppScaffold> {
                     ? 'Open Daily Companion with $dueCount revision ${dueCount == 1 ? 'question' : 'questions'} due'
                     : 'Open Daily Companion',
                 backgroundColor: const Color(0xFFFFF0C2),
-                foregroundColor: const Color(0xFF0B3A6F),
+                foregroundColor: const Color(0xFF0F2147),
                 icon: const Icon(Icons.auto_awesome_rounded, size: 20),
                 label: Text(dailyLabel),
               )
@@ -496,18 +497,18 @@ class ExamTreeBottomNavigation extends StatelessWidget {
     (Icons.menu_book_outlined, Icons.menu_book_rounded),
     (Icons.assignment_outlined, Icons.assignment_rounded),
     (Icons.newspaper_outlined, Icons.newspaper_rounded),
-    (Icons.bar_chart_outlined, Icons.bar_chart_rounded),
+    (Icons.emoji_events_outlined, Icons.emoji_events_rounded),
   ];
 
   @override
   Widget build(BuildContext context) {
-    const navy = Color(0xFF162B47);
-    const slate = Color(0xFF526177);
-    const amber = Color(0xFFFFE8AE);
+    const navy = Color(0xFF0F2147);
+    const slate = Color(0xFF64748B);
+    const amber = Color(0xFFFCD34D);
     return DecoratedBox(
       decoration: const BoxDecoration(
         color: Colors.white,
-        border: Border(top: BorderSide(color: Color(0xFFE7E0D5))),
+        border: Border(top: BorderSide(color: Color(0xFFE5E9F0))),
       ),
       child: SafeArea(
         top: false,

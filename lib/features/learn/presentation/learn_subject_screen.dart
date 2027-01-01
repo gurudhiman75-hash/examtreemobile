@@ -1,3 +1,4 @@
+import '../../../shared/widgets/study_ui.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -55,6 +56,16 @@ class LearnSubjectScreen extends ConsumerStatefulWidget {
 }
 
 class _LearnSubjectScreenState extends ConsumerState<LearnSubjectScreen> {
+  String _query = '';
+  int _filter = 0;
+  final _search = TextEditingController();
+
+  @override
+  void dispose() {
+    _search.dispose();
+    super.dispose();
+  }
+
   late bool _practice = widget.startWithPractice;
 
   /// Groups the student opened or closed by hand, by position.
@@ -126,7 +137,24 @@ class _LearnSubjectScreenState extends ConsumerState<LearnSubjectScreen> {
               const <LearnPracticeProgress>[])
         item.topicId: item,
     };
-    final groups = _groups(language);
+    final all = _groups(language);
+    final ready = all.expand((g) => g.chapters).where((c) => c.isReady);
+    final completed = ready.where((c) =>
+      progress[c.id]?.status == LearnPracticeStatus.completed).length;
+    final next = ready.where((c) =>
+      progress[c.id]?.status == LearnPracticeStatus.inProgress).firstOrNull ??
+      ready.where((c) => progress[c.id]?.status != LearnPracticeStatus.completed).firstOrNull;
+    final filtering = _query.isNotEmpty || _filter != 0;
+    final groups = [
+      for (final group in all)
+        _ChapterGroup(group.name, group.chapters.where((c) {
+          if (!c.title.toLowerCase().contains(_query)) return false;
+          final status = progress[c.id]?.status;
+          return _filter == 0 || (_filter == 1
+              ? status == LearnPracticeStatus.inProgress
+              : status == LearnPracticeStatus.completed);
+        }).toList()),
+    ];
     final hasNotes = subject.content == LearnSubjectContent.notesAndPractice;
     final practice = _practice || !hasNotes;
 
@@ -190,6 +218,49 @@ class _LearnSubjectScreenState extends ConsumerState<LearnSubjectScreen> {
         body: ListView(
           padding: const EdgeInsets.fromLTRB(16, 4, 16, 32),
           children: [
+            if (ready.isNotEmpty) ...[
+              Container(
+                decoration: BoxDecoration(color: studyNavy, borderRadius: BorderRadius.circular(20)),
+                padding: const EdgeInsets.all(16),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text('${copy.practice}  ·  $completed/${ready.length}',
+                    style: studyTitle.copyWith(color: Colors.white)),
+                  const SizedBox(height: 10),
+                  LinearProgressIndicator(value: completed / ready.length, minHeight: 6,
+                    color: studyAmber, backgroundColor: Colors.white24,
+                    borderRadius: BorderRadius.circular(8)),
+                  if (next != null) ...[
+                    const SizedBox(height: 10),
+                    FilledButton.icon(
+                      style: FilledButton.styleFrom(backgroundColor: studyAmber,
+                        foregroundColor: studyNavy),
+                      onPressed: () => openLearnPractice(context, ref, next.id),
+                      icon: const Icon(Icons.play_arrow_rounded),
+                      label: Text(progress[next.id] == null ? copy.practice : copy.resume),
+                    ),
+                  ],
+                ]),
+              ),
+              const SizedBox(height: 12),
+            ],
+            TextField(
+              controller: _search,
+              onChanged: (v) => setState(() => _query = v.trim().toLowerCase()),
+              decoration: InputDecoration(
+                hintText: const LearnText('Search chapters', 'अध्याय खोजें', 'ਅਧਿਆਇ ਲੱਭੋ').of(language),
+                prefixIcon: const Icon(Icons.search),
+                suffixIcon: _search.text.isEmpty ? null : IconButton(
+                  icon: const Icon(Icons.close),
+                  onPressed: () => setState(() { _search.clear(); _query = ''; }),
+                ),
+              ),
+            ),
+            StudyTabs([const LearnText('All', 'सभी', 'ਸਾਰੇ').of(language),
+              const LearnText('In progress', 'जारी', 'ਜਾਰੀ').of(language), const LearnText('Completed', 'पूर्ण', 'ਮੁਕੰਮਲ').of(language)], _filter, (i) => setState(() => _filter = i)),
+            if (groups.every((g) => g.chapters.isEmpty))
+              Padding(padding: const EdgeInsets.all(16),
+                child: Text(const LearnText('No matching chapters', 'कोई अध्याय नहीं मिला',
+                  'ਕੋਈ ਅਧਿਆਇ ਨਹੀਂ ਮਿਲਿਆ').of(language))),
             if (hasNotes) ...[
               _NotesPracticeSwitch(
                 copy: copy,
@@ -199,13 +270,13 @@ class _LearnSubjectScreenState extends ConsumerState<LearnSubjectScreen> {
               const SizedBox(height: 18),
             ],
             for (var i = 0; i < groups.length; i++)
-              _GroupSection(
+              if (groups[i].chapters.isNotEmpty) _GroupSection(
                 index: i,
                 group: groups[i],
                 open:
-                    groups.length == 1 ||
+                    filtering || groups.length == 1 ||
                     (_opened[i] ?? openByDefault.contains(i)),
-                collapsible: groups.length > 1,
+                collapsible: !filtering && groups.length > 1,
                 onToggle: (open) => setState(() => _opened[i] = open),
                 rowBuilder: (chapter, last) => _ChapterRow(
                   chapter: chapter,
@@ -427,7 +498,7 @@ class _ChapterRow extends ConsumerWidget {
         decoration: BoxDecoration(
           border: last
               ? null
-              : const Border(bottom: BorderSide(color: Color(0xFFF0EBDE))),
+              : const Border(bottom: BorderSide(color: Color(0xFFE5E9F0))),
         ),
         child: Row(
           children: [
