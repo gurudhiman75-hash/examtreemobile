@@ -187,13 +187,13 @@ void main() {
       dueRevisionCount: 4,
     );
 
-    expect(find.text('Featured Test Series'), findsOneWidget);
+    expect(find.text('Test series'), findsOneWidget);
 
     await scrollHome(tester, 880);
     expect(find.text('Continue Learning'), findsOneWidget);
     expect(find.text('Resume test'), findsOneWidget);
     expect(find.text('SSC CGL full mock'), findsOneWidget);
-    expect(find.text("Today’s Activity"), findsOneWidget);
+    expect(find.text("Today's plan"), findsOneWidget);
   });
 
   testWidgets('due revision keeps the study dashboard first and stays in Continue Learning', (tester) async {
@@ -235,7 +235,7 @@ void main() {
       350,
       scrollable: find.byType(Scrollable).first,
     );
-    expect(find.text('Today’s Activity'), findsOneWidget);
+    expect(find.text("Today's plan"), findsOneWidget);
     expect(find.text('Tests completed'), findsOneWidget);
     expect(find.text('1'), findsOneWidget);
     expect(find.text('82%'), findsOneWidget);
@@ -253,16 +253,16 @@ void main() {
     expect(find.textContaining('streak', findRichText: true), findsNothing);
     expect(find.textContaining('readiness', findRichText: true), findsNothing);
 
+    expect(find.text("No tests are published right now."), findsOneWidget);
     await scrollHome(tester, 880);
     expect(find.text('Choose your next test'), findsOneWidget);
     expect(find.text('Browse tests'), findsOneWidget);
-    expect(find.text('No tests are published right now.'), findsOneWidget);
   });
 
-  testWidgets('shows a larger wordmark on tablet without shrinking phone text', (
+  testWidgets('shows the daily prompt on small phones and tablets', (
     tester,
   ) async {
-    final wordmark = find.text('Examtree');
+    final prompt = find.textContaining('Ready for today');
 
     await pumpHome(
       tester,
@@ -271,7 +271,7 @@ void main() {
       available: const [],
       results: const [],
     );
-    expect(tester.widget<Text>(wordmark).style?.fontSize, 24);
+    expect(prompt, findsOneWidget);
     expect(tester.takeException(), isNull);
 
     await pumpHome(
@@ -281,7 +281,7 @@ void main() {
       available: const [],
       results: const [],
     );
-    expect(tester.widget<Text>(wordmark).style?.fontSize, 28);
+    expect(prompt, findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
@@ -295,6 +295,12 @@ void main() {
       textScale: 2,
     );
 
+    expect(tester.takeException(), isNull);
+    await tester.scrollUntilVisible(
+      find.text("Exam Categories"), 300,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
     expect(find.text('Exam Categories'), findsOneWidget);
   });

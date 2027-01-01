@@ -409,7 +409,7 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(find.text('Start revision'), findsOneWidget);
-      expect(find.text('Today’s Activity'), findsOneWidget);
+      expect(find.text("Today's plan"), findsOneWidget);
       expect(find.text('CA'), findsOneWidget);
       await expectLater(
         find.byType(Scaffold),

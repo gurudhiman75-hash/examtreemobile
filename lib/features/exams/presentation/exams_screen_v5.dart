@@ -133,7 +133,7 @@ class _ExamsScreenState extends ConsumerState<ExamsScreen> {
     Widget start(Exam exam, bool dark) => StudyAction(exam.title,
       '${exam.totalQuestions} Qs · ${exam.durationInSeconds ~/ 60} min',
       Icons.play_circle_outline_rounded,
-      () => context.push('/exam-details', extra: exam.id), dark: dark, gold: !dark);
+      () => context.push('/exam-details', extra: exam.id), dark: dark, gold: !dark, cta: 'Start');
 
     return RefreshIndicator(
       onRefresh: _refresh,
@@ -142,9 +142,9 @@ class _ExamsScreenState extends ConsumerState<ExamsScreen> {
         slivers: [
           SliverPadding(
             padding: const EdgeInsets.fromLTRB(
-              10,
+              16,
               AppSpacing.sm,
-              10,
+              16,
               AppSpacing.xxl,
             ),
             sliver: SliverList.list(
@@ -342,9 +342,7 @@ class _CategoryTabs extends StatelessWidget {
               color: selected ? Colors.white : const Color(0xFF334155),
               fontWeight: selected ? FontWeight.w800 : FontWeight.w700,
             ),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(12),
-            ),
+            shape: const StadiumBorder(),
             onSelected: (_) => onChanged(category),
           );
         },

@@ -116,7 +116,8 @@ void main() {
 
     expect(find.text('Results'), findsOneWidget);
     expect(find.byKey(const Key('results-performance-snapshot')), findsOneWidget);
-    expect(find.text('2 attempts completed'), findsOneWidget);
+    expect(find.text('SCORE TREND · LAST 2 TESTS'), findsOneWidget);
+    expect(find.text('Tests done'), findsOneWidget);
     expect(find.text('Recent tests'), findsOneWidget);
     await tester.ensureVisible(find.text('Test history'));
     await tester.pumpAndSettle();
@@ -138,6 +139,20 @@ void main() {
     expect(find.byKey(const Key('results-review-primary')), findsOneWidget);
     expect(find.byKey(const Key('results-retake-secondary')), findsOneWidget);
     expect(find.byKey(const Key('results-retake-primary')), findsNothing);
+  });
+
+  testWidgets('retry all explains the answer without changing the attempt', (tester) async {
+    await pumpResults(tester,results: [result(id:'1',name:'SSC',category:'SSC',score:60,accuracy:75)]);
+    await tester.tap(find.text('Retry All'));
+    await tester.pumpAndSettle();
+    expect(find.text('Sample question'),findsOneWidget);
+    await tester.tap(find.text('B'));
+    await tester.pumpAndSettle();
+    expect(find.text('Sample explanation'),findsOneWidget);
+    expect(find.text('1 of 1 correct'),findsOneWidget);
+    await tester.tap(find.text('Done'));
+    await tester.pumpAndSettle();
+    expect(find.text('1 Incorrect Question'),findsOneWidget);
   });
 
   testWidgets('clean attempt uses truthful review answers label', (tester) async {

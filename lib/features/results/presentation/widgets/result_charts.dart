@@ -78,7 +78,7 @@ class AttemptTrendChart extends StatelessWidget {
         child: SizedBox(
           height: 160,
           width: double.infinity,
-          child: CustomPaint(painter: _TrendPainter(points)),
+          child: CustomPaint(painter: _TrendPainter(points, DefaultTextStyle.of(context).style.fontFamily)),
         ),
       ),
     );
@@ -86,7 +86,8 @@ class AttemptTrendChart extends StatelessWidget {
 }
 
 class _TrendPainter extends CustomPainter {
-  _TrendPainter(this.points);
+  _TrendPainter(this.points, this.fontFamily);
+  final String? fontFamily;
 
   final List<TrendPoint> points;
 
@@ -109,6 +110,7 @@ class _TrendPainter extends CustomPainter {
       text: TextSpan(
         text: text,
         style: TextStyle(
+          fontFamily: fontFamily,
           fontSize: fontSize,
           color: color,
           fontWeight: weight,
@@ -162,7 +164,8 @@ class _TrendPainter extends CustomPainter {
 
     final line = Path()..moveTo(x(0), y(points.first.percentage));
     for (var i = 1; i < points.length; i++) {
-      line.lineTo(x(i), y(points[i].percentage));
+      final middle = (x(i-1) + x(i)) / 2;
+      line.cubicTo(middle,y(points[i-1].percentage),middle,y(points[i].percentage),x(i),y(points[i].percentage));
     }
     final area = Path.from(line)
       ..lineTo(x(points.length - 1), _top + plotHeight)
@@ -170,12 +173,18 @@ class _TrendPainter extends CustomPainter {
       ..close();
     canvas.drawPath(
       area,
-      Paint()..color = ResultPalette.navy.withValues(alpha: .07),
+      Paint()..shader = const LinearGradient(begin: Alignment.topCenter,end: Alignment.bottomCenter,
+        colors: [Color(0x48F59E0B),Color(0x05F59E0B)]).createShader(Offset.zero & size),
     );
+    final avg = values.reduce((a,b) => a+b) / values.length;
+    final reference = Paint()..color = ResultPalette.amber..strokeWidth = 1;
+    for (double dx = _left; dx < size.width - _right; dx += 8) {
+      canvas.drawLine(Offset(dx,y(avg)),Offset(dx+4,y(avg)),reference);
+    }
     canvas.drawPath(
       line,
       Paint()
-        ..color = ResultPalette.navy
+        ..color = const Color(0xFFF59E0B)
         ..style = PaintingStyle.stroke
         ..strokeWidth = 2.5
         ..strokeJoin = StrokeJoin.round
@@ -196,11 +205,11 @@ class _TrendPainter extends CustomPainter {
         center,
         radius - 1,
         Paint()
-          ..color = ResultPalette.navy
+          ..color = const Color(0xFFF59E0B)
           ..style = PaintingStyle.stroke
           ..strokeWidth = 2,
       );
-      _text(
+      if (points.length <= 4 || point.isCurrent) _text(
         canvas,
         formatPercent(point.percentage).replaceAll('%', ''),
         Offset(center.dx, center.dy - radius - 9),
@@ -210,7 +219,7 @@ class _TrendPainter extends CustomPainter {
       );
       _text(
         canvas,
-        point.isCurrent ? 'This one' : formatTrendDate(point.date),
+        'T${i+1}',
         Offset(center.dx, size.height - 8),
         fontSize: 11,
         color: point.isCurrent ? ResultPalette.ink : ResultPalette.muted,
@@ -221,7 +230,7 @@ class _TrendPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _TrendPainter oldDelegate) =>
-      oldDelegate.points != points;
+      oldDelegate.points != points || oldDelegate.fontFamily != fontFamily;
 }
 
 // ---------------------------------------------------------------------------

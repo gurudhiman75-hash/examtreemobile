@@ -40,7 +40,7 @@ import 'providers/official_exam_icons_provider.dart';
 import 'official_exam_icons_embedded.dart';
 import 'mobile_custom_home_section.dart';
 import '../../../l10n/l10n.dart';
-import '../../preferences/presentation/app_language_picker.dart';
+
 
 final homeV8SelectedExamCodesProvider = Provider<AsyncValue<List<String>>>((
   ref,
@@ -164,6 +164,13 @@ class HomeScreen extends ConsumerWidget {
     );
     final currentAffairsSetting = homeConfig.settingFor('current_affairs');
     final todayGoalSetting = homeConfig.settingFor('today_goal');
+    final english = Localizations.localeOf(context).languageCode == 'en';
+    final plan = [
+      if (snapshot != null)
+        (context.l10n.homeRevision, snapshot.remainingGoal(currentTime) == 0, '/daily'),
+      (context.l10n.homeTests, results.any((r) =>
+        DateUtils.isSameDay(currentTime.toLocal(), r.calculatedAt.toLocal())), '/exams'),
+    ];
     final activityTitle = todayGoalSetting.title.trim();
     final legacyActivityTitle =
         activityTitle.replaceAll('’', "'").toLowerCase() == "today's goal";
@@ -174,24 +181,12 @@ class HomeScreen extends ConsumerWidget {
           ? Column(
               children: [
                 StudyPair(
-                  LearnResumeCard(compact: true, fallback: StudyAction(
-                    active.isEmpty ? context.l10n.homeLearn : active.first.title,
-                    active.isEmpty ? context.l10n.homeExplore : context.l10n.homeTests,
-                    Icons.play_circle_outline_rounded,
-                    () {
-                      if (active.isEmpty) {
-                        context.go('/learn');
-                      } else {
-                        context.push('/test-attempt', extra: active.first.id);
-                      }
-                    },
-                    dark: true,
-                  )),
+                  const LearnResumeCard(compact: true),
                   _DailyRing(count: snapshot?.completedToday,
                     target: snapshot?.settings.dailyQuestionGoal),
                   ratio: 2,
                 ),
-                const SizedBox(height: 12),
+                const SizedBox(height: 20),
                 _QuickActions(
                   onTests: () => context.go('/exams'),
                   onQuiz: () => context.go('/current-affairs?tab=quiz'),
@@ -332,7 +327,9 @@ class HomeScreen extends ConsumerWidget {
           ? Column(
               children: [
                 _SectionTitle(
-                  title: featuredSeriesSetting.title.trim().isNotEmpty
+                  title: english && ['', 'Featured Test Series'].contains(featuredSeriesSetting.title.trim())
+                      ? 'Test series'
+                      : featuredSeriesSetting.title.trim().isNotEmpty
                       ? featuredSeriesSetting.title
                       : context.l10n.homeFeaturedSeries,
                   action: context.l10n.homeSeeAll,
@@ -447,7 +444,10 @@ class HomeScreen extends ConsumerWidget {
           ? Column(
               children: [
                 _SectionTitle(
-                  title: activityTitle.isEmpty || legacyActivityTitle
+                  action: english && snapshot != null ? '${plan.where((task) => task.$2).length} of ${plan.length} done' : null,
+                  title: english && (activityTitle.isEmpty || legacyActivityTitle || activityTitle == 'Today’s Activity')
+                      ? "Today's plan"
+                      : activityTitle.isEmpty || legacyActivityTitle
                       ? context.l10n.homeTodayActivity
                       : activityTitle,
                   subtitle: todayGoalSetting.subtitle,
@@ -458,16 +458,17 @@ class HomeScreen extends ConsumerWidget {
                 if (snapshot != null) ...[
                   Material(color: Colors.white, borderRadius: BorderRadius.circular(16),
                     child: Column(children: [
-                      for (final (title, done, route) in [
-                        (context.l10n.homeRevision, snapshot.remainingGoal(currentTime) == 0, '/daily'),
-                        (context.l10n.homeTests, results.any((r) =>
-                          DateUtils.isSameDay(currentTime.toLocal(), r.calculatedAt.toLocal())), '/exams'),
-                      ])
+                      for (final (title, done, route) in plan)
                         ListTile(
                           leading: Icon(done ? Icons.check_circle_rounded : Icons.circle_outlined,
                             color: done ? const Color(0xFF047857) : studyMuted),
-                          title: Text(title, style: studyTitle.copyWith(fontSize: 14)),
-                          trailing: const Icon(Icons.chevron_right_rounded),
+                          title: Text(title, style: studyTitle.copyWith(fontSize: 14,
+                            color: done ? studyMuted : studyNavy,
+                            decoration: done ? TextDecoration.lineThrough : null)),
+                          trailing: Container(padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                            decoration: BoxDecoration(color: done ? const Color(0xFFECFDF5) : studyAmber,
+                              borderRadius: BorderRadius.circular(20)),
+                            child: Text(done ? 'Done' : 'Start', style: studyTitle.copyWith(fontSize: 12))),
                           onTap: () { if (route == '/daily') { context.push(route); } else { context.go(route); } },
                         ),
                     ])),
@@ -499,7 +500,12 @@ class HomeScreen extends ConsumerWidget {
         section.id: MobileCustomHomeSectionView(section: section),
     };
 
-    final orderedSections = homeConfig.sectionOrder
+    // Keep managed content visible after the core study sequence.
+    const firstSections = ['hero', 'featured_test_series', 'today_goal'];
+    final orderedSections = [
+      ...firstSections.where(homeConfig.sectionOrder.contains),
+      ...homeConfig.sectionOrder.where((key) => !firstSections.contains(key)),
+    ]
         .map((key) => configurableSections[key])
         .whereType<Widget>()
         .toList(growable: false);
@@ -517,21 +523,11 @@ class HomeScreen extends ConsumerWidget {
                 sliver: SliverList.list(
                   children: [
                     _HomeHeader(
-                      name:
-                          _displayName(user?.displayName, user?.email) ??
-                          context.l10n.homeStudent,
+                      name: _displayName(user?.displayName, user?.email) ?? context.l10n.homeStudent,
                       greeting: _greeting(context, currentTime),
-                      dateLabel: formatWeekdayDayMonth(context, currentTime),
-                      photoUrl: user?.photoURL,
-                      onSearch: () => context.go('/exams'),
-                      onNotifications: () => context.push('/notifications'),
-                      notificationUnreadCount: notificationUnreadCount,
-                      onProfile: () => context.push('/profile'),
+                      unread: notificationUnreadCount,
                     ),
-                    const SizedBox(height: AppSpacing.sm),
-                    Text('${_greeting(context, currentTime)}, ${_displayName(user?.displayName, user?.email) ?? context.l10n.homeStudent}',
-                      style: studyTitle.copyWith(fontSize: 21)),
-                    const SizedBox(height: 14),
+                    const SizedBox(height: 16),
                     ...orderedSections,
                   ],
                 ),
@@ -1010,27 +1006,45 @@ class _SeriesRailState extends State<_ConfiguredSeriesRail> {
           ],
         );
       default:
-        return LayoutBuilder(
-          builder: (context, constraints) {
-            final cardWidth = ((constraints.maxWidth - 8) / 2).clamp(
-              166.0,
-              220.0,
-            );
-            return SizedBox(
-              height: 166,
-              child: ListView.separated(
-                scrollDirection: Axis.horizontal,
-                physics: const BouncingScrollPhysics(),
-                itemCount: visibleSeries.length,
-                separatorBuilder: (_, __) => const SizedBox(width: 8),
-                itemBuilder: (context, index) => SizedBox(
-                  width: cardWidth,
-                  child: card(index, compact: true),
+        return SingleChildScrollView(scrollDirection: Axis.horizontal, child: Row(
+          children: [
+            for (final item in visibleSeries)
+              Padding(padding: const EdgeInsets.only(right: 12), child: SizedBox(
+                width: 272,
+                child: Material(
+                  color: Colors.white, shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(16), side: const BorderSide(color: Color(0xFFFDE68A))),
+                  child: InkWell(borderRadius: BorderRadius.circular(16), onTap: () => onOpen(item),
+                    child: Padding(padding: const EdgeInsets.all(14), child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        Wrap(spacing: 8, runSpacing: 4, children: [
+                          for (final (label, bg) in [
+                            (overrides[item.id]?.badge.trim().isNotEmpty == true
+                                ? overrides[item.id]!.badge : 'TEST SERIES', const Color(0xFFFEF3C7)),
+                            ("${item.testCount} ${item.testCount == 1 ? 'test' : 'tests'}", const Color(0xFFECFDF5)),
+                          ])
+                            Container(padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                              decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(6)),
+                              child: Text(label, style: studyTitle.copyWith(fontSize: 10))),
+                        ]),
+                        const SizedBox(height: 8),
+                        Text(item.name, style: studyTitle.copyWith(fontSize: 15)),
+                        Text(item.examName, style: const TextStyle(fontSize: 12, color: studyMuted)),
+                        const Divider(color: studyLine, height: 22),
+                        Row(children: [
+                          Expanded(child: Text('${item.questionCount} Qs · ${item.durationSeconds ~/ 60} min',
+                            style: studyTitle.copyWith(fontSize: 12))),
+                          FilledButton(style: FilledButton.styleFrom(backgroundColor: studyNavy,
+                              minimumSize: const Size(78, 34), shape: const StadiumBorder(),
+                              textStyle: Theme.of(context).textTheme.labelLarge?.copyWith(fontSize: 13, fontWeight: FontWeight.w700)),
+                            onPressed: () => onOpen(item), child: Text(context.l10n.homeExplore)),
+                        ]),
+                      ])),
+                  ),
                 ),
-              ),
-            );
-          },
-        );
+              )),
+          ],
+        ));
     }
   }
 }
@@ -3031,187 +3045,38 @@ _ActionState _resolveActionState({
 }
 
 class _HomeHeader extends StatelessWidget {
-  const _HomeHeader({
-    required this.name,
-    required this.greeting,
-    required this.dateLabel,
-    required this.photoUrl,
-    required this.onSearch,
-    required this.onNotifications,
-    required this.notificationUnreadCount,
-    required this.onProfile,
-  });
-
-  final String name;
-  final String greeting;
-  final String dateLabel;
-  final String? photoUrl;
-  final VoidCallback onSearch;
-  final VoidCallback onNotifications;
-  final int notificationUnreadCount;
-  final VoidCallback onProfile;
+  const _HomeHeader({required this.name, required this.greeting, required this.unread});
+  final String name, greeting;
+  final int unread;
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final imageUrl = photoUrl?.trim();
-    final hasPhoto = imageUrl != null && imageUrl.isNotEmpty;
-    final largeText = MediaQuery.textScalerOf(context).scale(1) > 1.5;
-
-    TextStyle wordmarkStyle(bool wide) =>
-        AppTypography.premiumHeading(theme.textTheme.headlineSmall).copyWith(
-          color: const Color(0xFF0C131F),
-          fontSize: wide ? 28 : 24,
-          fontWeight: FontWeight.w900,
-          letterSpacing: -0.45,
-        );
-
-    Widget brand(bool wide, TextStyle style) => Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        SizedBox(
-          width: wide ? 46 : 38,
-          height: wide ? 48 : 40,
-          child: const CustomPaint(painter: _ExamtreeMarkPainter()),
-        ),
-        const SizedBox(width: 9),
-        Flexible(
-          child: Text(
-            'Examtree',
-            maxLines: 1,
-            softWrap: false,
-            style: style,
-          ),
-        ),
-      ],
-    );
-
-    final actions = Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        const AppLanguageButton(),
-        _HeaderButton(
-          icon: Icons.search_rounded,
-          tooltip: context.l10n.homeSearchTests,
-          onTap: onSearch,
-        ),
-        const SizedBox(width: 2),
-        _NotificationButton(
-          onTap: onNotifications,
-          unreadCount: notificationUnreadCount,
-        ),
-        const SizedBox(width: 7),
-        Semantics(
-          button: true,
-          label: context.l10n.homeOpenProfile,
-          child: InkWell(
-            onTap: onProfile,
-            customBorder: const CircleBorder(),
-            child: CircleAvatar(
-              radius: 21,
-              backgroundColor: const Color(0xFFEAF2FB),
-              backgroundImage: hasPhoto ? NetworkImage(imageUrl) : null,
-              foregroundColor: const Color(0xFF0F2147),
-              child: hasPhoto
-                  ? null
-                  : Text(
-                      name.isEmpty ? 'S' : name[0].toUpperCase(),
-                      style: theme.textTheme.titleSmall?.copyWith(
-                        fontWeight: FontWeight.w900,
-                      ),
-                    ),
-            ),
-          ),
-        ),
-      ],
-    );
-
-    return Semantics(
-      container: true,
-      label: '$greeting, $name. $dateLabel.',
-      child: LayoutBuilder(
-        builder: (context, constraints) {
-          final wide = constraints.maxWidth >= 560;
-          final style = wordmarkStyle(wide);
-          final wordmark = brand(wide, style);
-          final label = TextPainter(
-            text: TextSpan(text: 'Examtree', style: style),
-            textDirection: Directionality.of(context),
-            textScaler: MediaQuery.textScalerOf(context),
-            maxLines: 1,
-          )..layout();
-          // Reserve room for the logo, language, search, bell and profile.
-          final requiredWidth = label.width + (wide ? 55 : 47) + 200;
-          label.dispose();
-          if (largeText || constraints.maxWidth < requiredWidth) {
-            return Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Align(alignment: Alignment.centerLeft, child: wordmark),
-                const SizedBox(height: 6),
-                Align(alignment: Alignment.centerRight, child: actions),
-              ],
-            );
-          }
-          return Row(children: [Expanded(child: wordmark), actions]);
-        },
+    final title = Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Text(greeting, style: studyTitle.copyWith(fontSize: 22, fontWeight: FontWeight.w700)),
+      const SizedBox(height: 2),
+      Text(switch (Localizations.localeOf(context).languageCode) {
+        'pa' => 'ਅੱਜ ਦੇ ਟੀਚੇ ਲਈ ਤਿਆਰ ਹੋ?',
+        'hi' => 'आज के लक्ष्य के लिए तैयार हैं?',
+        _ => "Ready for today's target?",
+      }, style: const TextStyle(fontSize: 12, color: studyMuted)),
+    ]);
+    final controls = Row(mainAxisSize: MainAxisSize.min, children: [
+      _NotificationButton(onTap: () => context.push('/notifications'), unreadCount: unread),
+      const StudyLanguage(),
+      IconButton(
+        tooltip: context.l10n.homeOpenProfile,
+        onPressed: () => context.push('/profile'),
+        icon: CircleAvatar(radius: 16, backgroundColor: studyAmber,
+          child: Text(name.isEmpty ? 'S' : name.characters.first.toUpperCase(),
+            style: studyTitle.copyWith(fontSize: 12))),
       ),
-    );
+    ]);
+    if (MediaQuery.textScalerOf(context).scale(1) > 1.3 || MediaQuery.sizeOf(context).width < 350) {
+      return Column(crossAxisAlignment: CrossAxisAlignment.start,
+        children: [title, Align(alignment: Alignment.centerRight, child: controls)]);
+    }
+    return Row(children: [Expanded(child: title), controls]);
   }
-}
-
-// Vector paths and colors from the website's /examtree-mark.svg (128 × 112).
-// Keep the same proportions when the Home header changes size.
-class _ExamtreeMarkPainter extends CustomPainter {
-  const _ExamtreeMarkPainter();
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    const sourceSize = Size(128, 112);
-    final fitted = applyBoxFit(BoxFit.contain, sourceSize, size).destination;
-    canvas.save();
-    canvas.translate(
-      (size.width - fitted.width) / 2,
-      (size.height - fitted.height) / 2,
-    );
-    canvas.scale(
-      fitted.width / sourceSize.width,
-      fitted.height / sourceSize.height,
-    );
-
-    final book = Path()
-      ..moveTo(5, 34)
-      ..quadraticBezierTo(5, 32, 8, 33)
-      ..cubicTo(29, 37, 49, 44, 57, 56)
-      ..quadraticBezierTo(62, 64, 62, 77)
-      ..lineTo(62, 107)
-      ..cubicTo(48, 94, 33, 93, 19, 88)
-      ..quadraticBezierTo(12, 85, 10, 76)
-      ..close()
-      ..moveTo(123, 34)
-      ..quadraticBezierTo(123, 32, 120, 33)
-      ..cubicTo(99, 37, 79, 44, 71, 56)
-      ..quadraticBezierTo(66, 64, 66, 77)
-      ..lineTo(66, 107)
-      ..cubicTo(80, 94, 95, 93, 109, 88)
-      ..quadraticBezierTo(116, 85, 118, 76)
-      ..close();
-    canvas.drawPath(book, Paint()..color = const Color(0xFF183454));
-
-    final spark = Path()
-      ..moveTo(64, 4)
-      ..cubicTo(69, 16, 73, 20, 83, 25)
-      ..cubicTo(73, 30, 69, 34, 64, 46)
-      ..cubicTo(59, 34, 55, 30, 45, 25)
-      ..cubicTo(55, 20, 59, 16, 64, 4)
-      ..close();
-    canvas.drawPath(spark, Paint()..color = const Color(0xFFFFBA0A));
-
-    canvas.restore();
-  }
-
-  @override
-  bool shouldRepaint(covariant _ExamtreeMarkPainter oldDelegate) => false;
 }
 
 class _NotificationButton extends StatelessWidget {
@@ -3490,25 +3355,25 @@ class _QuickActions extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Row(
-      children: [
+    return IntrinsicHeight(child: Row(
+      crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Expanded(
           child: _QuickAction(
-            icon: Icons.assignment_rounded,
-            label: 'Mock Test',
+            icon: Icons.track_changes,
+            label: 'Daily Quiz',
             background: AppColors.skyContainer,
             foreground: AppColors.onSkyContainer,
-            onTap: onTests,
+            onTap: onQuiz,
           ),
         ),
         const SizedBox(width: AppSpacing.sm),
         Expanded(
           child: _QuickAction(
-            icon: Icons.track_changes_rounded,
-            label: 'Daily Quiz',
-            background: AppColors.mintContainer,
-            foreground: AppColors.onMintContainer,
-            onTap: onQuiz,
+            icon: Icons.assignment_outlined,
+            label: 'Mock Test',
+            background: const Color(0xFFFEF7E0),
+            foreground: const Color(0xFFD97706),
+            onTap: onTests,
           ),
         ),
         const SizedBox(width: AppSpacing.sm),
@@ -3516,8 +3381,8 @@ class _QuickActions extends StatelessWidget {
           child: _QuickAction(
             icon: Icons.inventory_2_outlined,
             label: 'PYQs',
-            background: AppColors.amberContainer,
-            foreground: AppColors.onAmberContainer,
+            background: const Color(0xFFEBF9F7),
+            foreground: const Color(0xFF0D9488),
             onTap: onPapers,
           ),
         ),
@@ -3532,7 +3397,7 @@ class _QuickActions extends StatelessWidget {
           ),
         ),
       ],
-    );
+    ));
   }
 }
 
@@ -3556,13 +3421,13 @@ class _QuickAction extends StatelessWidget {
     final theme = Theme.of(context);
     return InkWell(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(20),
-      child: Ink(
-        padding: const EdgeInsets.symmetric(vertical: AppSpacing.md),
+      borderRadius: BorderRadius.circular(16),
+      child: Container(
+        padding: const EdgeInsets.symmetric(vertical: 12),
         decoration: BoxDecoration(
-          color: theme.colorScheme.surfaceContainerLowest,
-          borderRadius: BorderRadius.circular(20),
-          boxShadow: _softShadow(),
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: studyLine),
         ),
         child: Column(
           children: [
@@ -3578,10 +3443,10 @@ class _QuickAction extends StatelessWidget {
             const SizedBox(height: AppSpacing.sm),
             Text(
               label,
-              maxLines: 1,
+              textAlign: TextAlign.center, maxLines: 2,
               overflow: TextOverflow.ellipsis,
               style: theme.textTheme.labelMedium?.copyWith(
-                fontWeight: FontWeight.w800,
+                fontWeight: FontWeight.w600, fontSize: 11, color: studyNavy,
               ),
             ),
           ],
@@ -3611,9 +3476,7 @@ class _SectionTitle extends StatelessWidget {
   Widget _legacyHeader(BuildContext context) {
     final titleText = Text(
       title,
-      style: AppTypography.premiumHeading(
-        Theme.of(context).textTheme.titleLarge,
-      ).copyWith(color: const Color(0xFF0F2147)),
+      style: studyTitle.copyWith(fontSize: 16, fontWeight: FontWeight.w700),
     );
     final titleWidget = Row(
       mainAxisSize: MainAxisSize.min,
@@ -3641,6 +3504,10 @@ class _SectionTitle extends StatelessWidget {
         Flexible(child: titleText),
       ],
     );
+    if (action != null && onAction == null) {
+      return Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [Flexible(child: titleWidget), const SizedBox(width: 8), Flexible(child: Text(action!,
+        textAlign: TextAlign.end, style: const TextStyle(fontSize: 12, color: studyMuted)))]);
+    }
     if (action == null || onAction == null) {
       return Align(
         alignment: AlignmentDirectional.centerStart,
@@ -3655,7 +3522,7 @@ class _SectionTitle extends StatelessWidget {
         tapTargetSize: MaterialTapTargetSize.shrinkWrap,
         visualDensity: VisualDensity.compact,
       ),
-      child: Text(action!),
+      child: Text(action!, style: studyTitle.copyWith(fontSize: 12)),
     );
     final largeText = MediaQuery.textScalerOf(context).scale(1) > 1.5;
 
@@ -4308,15 +4175,18 @@ class _DailyRing extends StatelessWidget {
         onTap: () => context.push('/daily'),
         child: Padding(padding: const EdgeInsets.all(8),
           child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-            Text('Daily goal', style: studyTitle.copyWith(fontSize: 13), textAlign: TextAlign.center),
+            Wrap(alignment: WrapAlignment.center, children: [
+              const Icon(Icons.local_fire_department_rounded, color: Color(0xFFF59E0B), size: 16),
+              Text(goal > 0 ? '${count ?? 0}/$goal' : '—', style: studyTitle.copyWith(fontSize: 12)),
+            ]),
             const SizedBox(height: 14),
-            SizedBox.square(dimension: 56, child: Stack(fit: StackFit.expand, children: [
+            SizedBox.square(dimension: 64, child: Stack(fit: StackFit.expand, children: [
               CircularProgressIndicator(value: value, strokeWidth: 6,
                 color: const Color(0xFFF59E0B), backgroundColor: const Color(0xFFFDE68A)),
               Center(child: FittedBox(child: Text(goal > 0 ? '${(value * 100).round()}%' : '—', style: studyTitle))),
             ])),
             const SizedBox(height: 12),
-            Text(goal > 0 ? '${count ?? 0}/$goal' : context.l10n.homeRevision, textAlign: TextAlign.center),
+            Text('Daily goal', style: studyTitle.copyWith(fontSize: 12), textAlign: TextAlign.center),
           ]),
         ),
       ),

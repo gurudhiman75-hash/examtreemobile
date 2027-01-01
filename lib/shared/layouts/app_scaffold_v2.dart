@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/models/exam_model.dart';
+import '../../features/current_affairs/presentation/current_affairs_screen.dart' show BriefControls;
 import '../../core/models/result_model.dart';
 import '../../features/auth/presentation/providers/auth_providers.dart';
 import '../../features/companion/presentation/providers/daily_companion_providers.dart';
@@ -10,7 +11,7 @@ import '../../features/exams/presentation/providers/exam_providers.dart';
 import '../../features/home/presentation/home_primary_action.dart';
 import '../../features/results/presentation/providers/result_providers.dart';
 import '../../l10n/l10n.dart';
-import '../../features/preferences/presentation/app_language_picker.dart';
+import '../widgets/study_ui.dart';
 
 bool shouldResetBranchOnSelection({
   required int selectedIndex,
@@ -288,14 +289,16 @@ class _AppScaffoldState extends ConsumerState<AppScaffold> {
                       ),
                 title: Text(
                   localizedShellDestinationLabel(context, currentIndex),
+                  maxLines: 1, overflow: TextOverflow.ellipsis,
                   style: Theme.of(context).textTheme.titleLarge?.copyWith(
                     color: const Color(0xFF0F2147),
-                    fontWeight: FontWeight.w800,
+                    fontSize: currentIndex == 3 ? 17 : 20,
+                    fontWeight: FontWeight.w700,
                     letterSpacing: -0.25,
                   ),
                 ),
                 actions: [
-                  const AppLanguageButton(iconSize: 24),
+                  if (currentIndex == 3) const BriefControls() else const StudyLanguage(),
                   Padding(
                     padding: const EdgeInsets.only(right: 8),
                     child: Semantics(
@@ -306,7 +309,7 @@ class _AppScaffoldState extends ConsumerState<AppScaffold> {
                         customBorder: const CircleBorder(),
                         child: CircleAvatar(
                           radius: 18,
-                          backgroundColor: const Color(0xFFEAF2FB),
+                          backgroundColor: studyAmber,
                           foregroundColor: const Color(0xFF0F2147),
                           child: Text(
                             initial,
@@ -531,35 +534,16 @@ class ExamTreeBottomNavigation extends StatelessWidget {
                         excludeFromSemantics: true,
                         child: InkWell(
                           onTap: () => onSelected(index),
-                          child: Padding(
-                            padding: const EdgeInsets.fromLTRB(3, 7, 3, 8),
+                          child: Container(
+                            margin: const EdgeInsets.symmetric(vertical: 8, horizontal: 4),
+                            padding: const EdgeInsets.symmetric(vertical: 6),
+                            decoration: BoxDecoration(color: selectedIndex == index ? amber : Colors.transparent,
+                              borderRadius: BorderRadius.circular(16)),
                             child: Column(
                               mainAxisSize: MainAxisSize.min,
                               children: [
-                                AnimatedContainer(
-                                  duration:
-                                      MediaQuery.disableAnimationsOf(context)
-                                      ? Duration.zero
-                                      : const Duration(milliseconds: 150),
-                                  width: 44,
-                                  height: 31,
-                                  decoration: BoxDecoration(
-                                    color: selectedIndex == index
-                                        ? amber
-                                        : Colors.transparent,
-                                    borderRadius: BorderRadius.circular(16),
-                                  ),
-                                  alignment: Alignment.center,
-                                  child: Icon(
-                                    selectedIndex == index
-                                        ? _icons[index].$2
-                                        : _icons[index].$1,
-                                    size: 23,
-                                    color: selectedIndex == index
-                                        ? navy
-                                        : slate,
-                                  ),
-                                ),
+                                Icon(_icons[index].$1, size: 20,
+                                  color: selectedIndex == index ? navy : slate),
                                 const SizedBox(height: 3),
                                 Text(
                                   index == 3
@@ -573,7 +557,7 @@ class ExamTreeBottomNavigation extends StatelessWidget {
                                     color: selectedIndex == index
                                         ? navy
                                         : slate,
-                                    fontSize: 12,
+                                    fontSize: 10.5,
                                     fontWeight: selectedIndex == index
                                         ? FontWeight.w800
                                         : FontWeight.w600,
