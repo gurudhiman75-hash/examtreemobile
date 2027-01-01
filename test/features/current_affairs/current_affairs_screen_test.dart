@@ -12,7 +12,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-void main() {
+void main() => registerCurrentAffairs();
+
+void registerCurrentAffairs({Future<void> Function()? loadFonts, ThemeData Function()? previewTheme}) {
   final now = DateTime.utc(2026, 12, 3, 8, 30);
 
   LearningResourceSummary resource({
@@ -146,7 +148,7 @@ void main() {
           currentAffairsQuizProvider('quiz-3').overrideWith((ref) => questions),
         ],
         child: MaterialApp(
-          theme: AppTheme.lightTheme,
+          theme: previewTheme?.call() ?? AppTheme.lightTheme,
           locale: locale,
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
@@ -163,6 +165,17 @@ void main() {
     );
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 50));
+  }
+
+  if (loadFonts != null) {
+    testWidgets('render daily Current Affairs feed', (tester) async {
+      await tester.runAsync(loadFonts);
+      await pumpScreen(tester, feed: feedWithDay());
+      await tester.pumpAndSettle();
+      await expectLater(find.byType(Scaffold),
+        matchesGoldenFile('previews/learn_current_affairs_390x844.png'));
+    });
+    return;
   }
 
   testWidgets('opens a full story with key points from the daily brief', (
@@ -289,26 +302,18 @@ void main() {
   testWidgets('filters stories by topic', (tester) async {
     await pumpScreen(tester, feed: feedWithDay());
 
-    expect(find.text('National (1)'), findsOneWidget);
-    await tester.drag(
-      find.byKey(const Key('current-affairs-topics')),
-      const Offset(-300, 0),
-    );
-    await tester.pump();
-    await tester.tap(find.byKey(const Key('current-affairs-topic-sports')));
-    await tester.pump();
-
+    Future<void> choose(String key) async {
+      await tester.tap(find.byKey(const Key('current-affairs-topics')));
+      await tester.pumpAndSettle();
+      expect(find.text('National (1)'), findsOneWidget);
+      await tester.tap(find.byKey(Key('current-affairs-topic-$key')));
+      await tester.pumpAndSettle();
+    }
+    await choose('sports');
     expect(find.text('Final concludes'), findsOneWidget);
     expect(find.text('Scheme announced for farmers'), findsNothing);
     expect(find.text('1 story'), findsOneWidget);
-
-    await tester.drag(
-      find.byKey(const Key('current-affairs-topics')),
-      const Offset(300, 0),
-    );
-    await tester.pump();
-    await tester.tap(find.byKey(const Key('current-affairs-topic-all')));
-    await tester.pump();
+    await choose('all');
     expect(find.text('Scheme announced for farmers'), findsOneWidget);
   });
 
@@ -329,6 +334,8 @@ void main() {
     await tester.pump(const Duration(milliseconds: 50));
 
     expect(find.text('Yesterday story'), findsOneWidget);
+    expect(find.text('View quizzes'), findsOneWidget);
+    expect(find.text('November current affairs PDF'), findsOneWidget);
     expect(find.text('Scheme announced for farmers'), findsNothing);
   });
 
@@ -377,7 +384,7 @@ void main() {
     );
     expect(header.width, 720);
     expect(header.center.dx, 590);
-    expect(tester.widget<Text>(find.text('Latest')).style?.fontSize, 13);
+    expect(tester.widget<Text>(find.text('3 Dec 2026')).style?.fontSize, 12);
     expect(tester.takeException(), isNull);
   });
 

@@ -1,3 +1,4 @@
+import '../current_affairs/current_affairs_screen_test.dart' show registerCurrentAffairs;
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -223,6 +224,8 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 200));
   }
+
+  registerCurrentAffairs(loadFonts: loadFonts, previewTheme: previewTheme);
 
   testWidgets('render populated Learn V3', (tester) async {
     await pumpLearn(

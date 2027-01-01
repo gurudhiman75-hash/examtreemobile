@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/models/exam_model.dart';
+import '../../features/current_affairs/presentation/current_affairs_screen.dart' show BriefControls;
 import '../../core/models/result_model.dart';
 import '../../features/auth/presentation/providers/auth_providers.dart';
 import '../../features/companion/presentation/providers/daily_companion_providers.dart';
@@ -288,14 +289,16 @@ class _AppScaffoldState extends ConsumerState<AppScaffold> {
                       ),
                 title: Text(
                   localizedShellDestinationLabel(context, currentIndex),
+                  maxLines: 1, overflow: TextOverflow.ellipsis,
                   style: Theme.of(context).textTheme.titleLarge?.copyWith(
                     color: const Color(0xFF0F2147),
-                    fontWeight: FontWeight.w800,
+                    fontSize: currentIndex == 3 ? 17 : 20,
+                    fontWeight: FontWeight.w700,
                     letterSpacing: -0.25,
                   ),
                 ),
                 actions: [
-                  const StudyLanguage(),
+                  if (currentIndex == 3) const BriefControls() else const StudyLanguage(),
                   Padding(
                     padding: const EdgeInsets.only(right: 8),
                     child: Semantics(
